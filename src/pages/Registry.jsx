@@ -28,7 +28,7 @@ const REGISTRIES = [
     url: null,
     cta: 'View Registry',
     image: amazonLogo,
-    imageBg: '#f56600',
+    imageBg: '#ae947d',
   },
 ]
 

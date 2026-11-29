@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Camera, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Camera, ChevronDown } from 'lucide-react'
 import './Story.css'
 
 // Milestone photos live in src/assets, named after the milestone. Keyed by
@@ -48,6 +48,7 @@ const PHOTO_SIZES = {
   'Alberta': [1200, 1600],
   'Disney': [1200, 1600],
   'Proposal': [1200, 1599],
+  'Stag & Doe': [1200, 1600],
 }
 
 // One entry per year, 2016 through 2027. `title` is optional - a year with none
@@ -64,14 +65,15 @@ const STORY = [
   { date: '2023', title: 'Alberta', photo: photo('Alberta') },
   { date: '2024', title: 'Disney', photo: photo('Disney') },
   { date: '2025', title: 'Proposal', photo: photo('Proposal') },
-  { date: '2026', title: '', photo: '' },
+  { date: '2026', title: 'Stag & Doe', photo: photo('Stag & Doe') },
   { date: '2027', title: '', photo: '' },
 ]
 
 // The collage at the foot of the page is whatever sits in src/assets/gallery -
 // drop in as many photos as you like, in any mix of shapes, and the spill
 // arranges them on its own. Sorted by filename (numerically, so 2.jpg lands
-// before 10.jpg) to give the composition a stable order between builds.
+// before 10.jpg) to give the composition a stable order between builds. The
+// first of them is the photo on top of the stack (see shuffledQueue).
 const GALLERY_FILES = Object.entries(
   import.meta.glob('../assets/gallery/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' })
 ).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
@@ -105,6 +107,24 @@ const GALLERY_CELL_SIZES = GALLERY.length ? GALLERY_SIZES : GALLERY_CELLS.map(()
 // of the pinned height. This is the entire length of the spill and the one
 // number to turn if it should feel quicker or slower.
 const SPILL_TRAVEL = 1.9
+
+// On a portrait screen - a phone - one screenful of table left every print
+// about 48px across. There the table is made as tall as it takes for an
+// ordinary print to come out MIN_PRINT across (a square one; a landscape print
+// is a little wider and a portrait one a little narrower, at the same area),
+// and the spread runs on down the page past the bottom of the screen. This is
+// the number to turn for bigger or smaller prints on a phone - the table's
+// height, and so how far there is to scroll, follows from it.
+const MIN_PRINT = 104
+// On that tall table, how long the stage stays pinned while the stack opens
+// onto the first screenful, as a multiple of the pinned height. The rest of the
+// spread lands as the page carries on scrolling.
+const TALL_TRAVEL = 1
+// Below the first screenful, a print lands when its spot has scrolled up to
+// LAND_AT of the way down the screen, and leaves the stack FLIGHT screen
+// heights of scrolling before that.
+const LAND_AT = 0.62
+const FLIGHT = 0.55
 
 // Deterministic pseudo-random (mulberry32), seeded per photo. The pile and the
 // spread land in exactly the same places on every visit and every build, so the
@@ -200,17 +220,25 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 // them all a little toward the middle and pushes apart any two that overlap by
 // more than they're allowed to, the lighter print giving way more. A fixed
 // number of passes from a seeded start, so it comes out the same every time.
-// `order` is each print's turn to leave the stack, which is also how high it
-// lies in the pile (lower turn, higher up) - the uncover pass needs to know
-// which print is on top.
+//
+// `rankFor(x, y)` is called once the prints have settled, with their
+// positions, and gives back each print's turn to leave the stack - which is
+// also how high it lies in the pile (lower turn, higher up), and the uncover
+// pass needs to know which print is on top. On a tall table the turns follow
+// where the prints settled, which is why it can't be fixed before they have.
+// It's returned alongside the spots as `order`.
+//
+// `seat`, if given, is a print to start at { i, y } rather than wherever the
+// scatter would deal it: the tall table uses it to keep the top of the stack
+// in the first screenful (see `measure`).
 //
 // While settling, a print counts as the ellipse inside its tilted bounding box.
 // That's what lets corners cross where the middles of the edges may not, which
 // is how real prints overlap in a pile - and as circles, the prints settle
 // into a heap where boxes would stack back up into rows.
-function heap(ratios, weights, tilts, order, pad, tw, th) {
+function heap(ratios, weights, tilts, rankFor, pad, tw, th, seat) {
   const n = ratios.length
-  if (!n) return []
+  if (!n) return { spots: [], order: [] }
   const hw = tw / 2
   const hh = th / 2
   const unit = (COVER * tw * th) / weights.reduce((a, b) => a + b, 0)
@@ -256,6 +284,10 @@ function heap(ratios, weights, tilts, order, pad, tw, th) {
     const reach = Math.sqrt((k + 0.5) / n)
     x[i] = Math.cos(turn + k * GOLDEN_ANGLE) * reach * (hw - prints[i].bx)
     y[i] = Math.sin(turn + k * GOLDEN_ANGLE) * reach * (hh - prints[i].by)
+  }
+  if (seat) {
+    x[seat.i] = 0
+    y[seat.i] = seat.y
   }
 
   // The pull toward the middle is weaker across the table's long side, so the
@@ -303,6 +335,8 @@ function heap(ratios, weights, tilts, order, pad, tw, th) {
     }
     keepOnTable()
   }
+
+  const order = rankFor(x, y)
 
   // The uncover pass, against each print's true outline this time: its
   // rectangle, turned by its tilt.
@@ -371,7 +405,7 @@ function heap(ratios, weights, tilts, order, pad, tw, th) {
     keepOnTable()
     if (!buried) break
   }
-  return prints.map((p, i) => ({ x: x[i], y: y[i], w: p.w }))
+  return { spots: prints.map((p, i) => ({ x: x[i], y: y[i], w: p.w })), order }
 
   // Nothing slides off the edge of the table.
   function keepOnTable() {
@@ -390,6 +424,12 @@ function heap(ratios, weights, tilts, order, pad, tw, th) {
 // with where it lands. Keyed off the index alone, the spread filled in like
 // text on a page, left to right and top to bottom; dealt at random it opens out
 // from all over at once.
+//
+// Except the first turn, which always goes to the first photo in the folder:
+// the top of the stack is the one everyone sees first, and the biggest print
+// of all (TOP_WEIGHT), so it's chosen rather than dealt. Naming a photo 01 is
+// how to choose it. It trades turns with whichever print the shuffle had
+// dealt the first one to, so the rest of the deal is untouched.
 function shuffledQueue(count) {
   const queue = Array.from({ length: count }, (_, i) => i)
   const r = seeded(count * 7919 + 31)
@@ -399,14 +439,18 @@ function shuffledQueue(count) {
     queue[i] = queue[j]
     queue[j] = swap
   }
+  const first = queue.indexOf(0)
+  if (first > 0) {
+    queue[first] = queue[0]
+    queue[0] = 0
+  }
   return queue
 }
 
 // The fixed, seeded part of each print's composition: where it sits in the
-// stack, how big a share of the table it gets, how far it ends up tilted, and
-// when its turn comes. Sizes and landing spots are settled in `measure`, which
-// is the only place that knows how big the table is and what shape each photo
-// is.
+// stack, how big a share of the table it gets, and how far it ends up tilted.
+// Sizes, landing spots and turns are settled in `measure`, which is the only
+// place that knows how big the table is and what shape each photo is.
 function compose(count, queue) {
   const weights = weigh(count).map((w, i) => (queue[i] === 0 ? TOP_WEIGHT : w))
   return Array.from({ length: count }, (_, i) => {
@@ -418,7 +462,6 @@ function compose(count, queue) {
       // Feature prints lie straighter: a big print at a steep angle looks
       // dropped rather than laid down.
       rot: (r() - 0.5) * 2 * MAX_TILT * (isFeature(weights[i]) ? 0.6 : 1),
-      order: count > 1 ? queue[i] / (count - 1) : 0,
       weight: weights[i],
     }
   })
@@ -434,29 +477,31 @@ function Favourites({ photos, sizes }) {
   // The stack's scale at the start of the spill - STACK_SCALE, or less where
   // that would leave the biggest print hanging off the table (`measure`).
   const stackScale = useRef(STACK_SCALE)
+  // How much scrolling the cue takes to fade out (`measure`).
+  const cueSpan = useRef(1)
   const [open, setOpen] = useState(-1)
 
-  // Shared by the render and the spill: a print that leaves the stack early
-  // should be sitting near the top of it, which is what `--z` below is for.
+  // The shuffled order the stack deals itself out in on a table that fits the
+  // screen, and the order the first screenful goes in on a tall one.
   const queue = useMemo(() => shuffledQueue(photos.length), [photos.length])
 
-  // Put every print where a 0..1 spill progress says it goes. Written straight
-  // to the elements rather than through state: this runs on every scroll frame,
-  // and forty React re-renders a frame is not a thing to ask for.
-  const paint = useCallback((p) => {
+  // Put every print where it goes `s` px of scrolling past the point where the
+  // stage pins. Written straight to the elements rather than through state:
+  // this runs on every scroll frame, and forty React re-renders a frame is not
+  // a thing to ask for.
+  const paint = useCallback((s) => {
     // The nudge to keep going. Gone by the time the stack has visibly opened -
     // once the prints are moving, the movement is its own invitation.
-    if (cueRef.current) cueRef.current.style.opacity = `${Math.max(0, 1 - p / 0.18)}`
+    if (cueRef.current) cueRef.current.style.opacity = `${Math.max(0, 1 - s / cueSpan.current)}`
     const n = slots.current.length
     for (let i = 0; i < n; i++) {
       const el = slots.current[i]
       const place = places.current[i]
       if (!el || !place || !place.to || !place.fromPx || !place.toPx) continue
-      // Staggered, so the stack peels apart print by print instead of every one
-      // of them leaving at once. `order` is the print's turn in the shuffled
-      // queue, so the spread fills in from all over rather than in reading
-      // order.
-      const local = Math.min(1, Math.max(0, (p - place.order * 0.34) / 0.6))
+      // Each print travels between its own two scroll points, [t0, t1], set in
+      // `measure`. They're staggered, so the stack peels apart print by print
+      // instead of every one of them leaving at once.
+      const local = Math.min(1, Math.max(0, (s - place.t0) / (place.t1 - place.t0)))
       const e = 1 - (1 - local) ** 3 // ease-out only - it settles, never overshoots
       // Hover only lifts a print once it has landed in the spread (Story.css).
       // Without the gate, a cursor left resting over a spread print kept its
@@ -500,21 +545,21 @@ function Favourites({ photos, sizes }) {
     // whenever the viewport, content host or any print changes size.
     let stickyTop = 0
     let rangeStart = 0
-    let rangeEnd = 0
+    // False until measure() has found a scroll range to play the spill over;
+    // until then the prints are shown spread.
+    let live = false
     // What measure() last pushed the pin down by (--fav-pin-offset), so the
     // navbar clearance underneath it can be read back out of the pin's `top`.
     let pinOffset = 0
     // The last settled pile, and what it was settled for.
-    let settled = []
+    let settled = { spots: [], order: [], wave: 0 }
     let settledFor = ''
 
     // Scroll frames must contain no layout reads: reading client rects and then
     // writing forty positions forced a synchronous layout on every frame. The
     // range is refreshed by measure() whenever the host or a photo resizes.
     const track = () => {
-      paint(rangeEnd > rangeStart
-        ? Math.min(1, Math.max(0, (scene.scrollTop - rangeStart) / (rangeEnd - rangeStart)))
-        : 1)
+      paint(live ? scene.scrollTop - rangeStart : Infinity)
     }
 
     const measure = () => {
@@ -526,15 +571,8 @@ function Favourites({ photos, sizes }) {
       const baseTop = (parseFloat(getComputedStyle(pin).top) || 0) - pinOffset
       const footGap = parseFloat(getComputedStyle(scene).getPropertyValue('--scene-bottom')) || 0
       const avail = scene.clientHeight - baseTop - footGap
-      const pinH = Math.min(1100, Math.max(320, avail))
-      // Past the 1100 cap - a tall portrait screen - the pinned collage would
-      // rest against the navbar with the whole leftover height empty under
-      // it. Split that leftover above and below so it rests centred.
-      pinOffset = Math.max(0, Math.round((avail - pinH) / 2))
-      stickyTop = baseTop + pinOffset
-      stage.style.setProperty('--fav-pin-h', `${pinH}px`)
-      stage.style.setProperty('--fav-pin-offset', `${pinOffset}px`)
-      stage.style.height = `${Math.round(pinH * (1 + SPILL_TRAVEL))}px`
+      // The screenful the pin shows while it's pinned.
+      const viewH = Math.min(1100, Math.max(320, avail))
 
       // The collage runs the full width of the scene rather than sitting inside
       // `.story-inner`'s 1520px column - on a wide monitor that column was the
@@ -546,9 +584,38 @@ function Favourites({ photos, sizes }) {
       stage.style.width = `${host.clientWidth + bleed * 2}px`
       stage.style.marginLeft = `${-bleed}px`
 
+      // The title and its gap, above the table: whatever of the pin the table
+      // doesn't fill.
       const tw = table.clientWidth
+      const chrome = pin.clientHeight - table.clientHeight
+      const fit = viewH - chrome
+      // How tall the table has to be for an ordinary print to come out
+      // MIN_PRINT across (see `heap` for how the prints share it out). Only a
+      // portrait table - a phone - grows to it; on a landscape screen the
+      // spread stays one screenful, pinned, as it was designed.
+      const weights = places.current.map((q) => q.weight)
+      const need = (MIN_PRINT ** 2 * weights.reduce((a, b) => a + b, 0))
+        / (COVER * tw * (SPREAD_X / 100) * (SPREAD_Y / 100))
+      const tall = tw > 0 && tw < fit && need > fit
+      // How far the table runs on below the bottom of the screen.
+      const overhang = tall ? Math.ceil(need - fit) : 0
+
+      // Past the 1100 cap - a tall portrait screen - the pinned collage would
+      // rest against the navbar with the whole leftover height empty under
+      // it. Split that leftover above and below so it rests centred. (Not on
+      // a tall table, which carries on below the screen anyway.)
+      pinOffset = tall ? 0 : Math.max(0, Math.round((avail - viewH) / 2))
+      stickyTop = baseTop + pinOffset
+      stage.style.setProperty('--fav-pin-h', `${viewH + overhang}px`)
+      stage.style.setProperty('--fav-pin-offset', `${pinOffset}px`)
+      stage.style.setProperty('--fav-overhang', `${overhang}px`)
+      stage.style.height = `${Math.round(viewH * (1 + (tall ? TALL_TRAVEL : SPILL_TRAVEL)) + overhang)}px`
+
       const th = table.clientHeight
       if (!tw || !th) return
+      // The part of the table on screen while the stage is pinned - all of it,
+      // unless it's tall.
+      const view = th - overhang
 
       // Shapes come from the photo's own proportions, never from the laid-out
       // slot. Measuring the element fed the width this function had just
@@ -574,43 +641,77 @@ function Favourites({ photos, sizes }) {
       // this runs again for plenty of other reasons - every photo arriving,
       // the timeline above growing - so it's only re-settled when one of those
       // has actually changed.
-      const settleFor = `${tw}x${th}/${pad}/${ratios.join(',')}`
+      // A tall table is laid out for its width alone. Its height follows from
+      // the width, and the screen's height - which a phone's browser bar
+      // changes as it comes and goes, and the title's font changes as it
+      // loads - only moves where the first screenful ends. Re-settling for
+      // that would reshuffle the whole spread under the reader's thumb, for
+      // the sake of which few prints count as the first screenful's.
+      const count = places.current.length
+      const settleFor = `${tall ? `tall/${tw}/${Math.ceil(need)}` : `${tw}x${th}`}/${pad}/${ratios.join(',')}`
       if (settleFor !== settledFor) {
         settledFor = settleFor
-        settled = heap(
+        // The turns. On a table that fits the screen, the shuffled queue. On a
+        // tall one, the stack sits in the first screenful, so the prints that
+        // land there go first, in queue order - the "wave" - and the rest
+        // follow top to bottom, each as the page scrolls down to its spot.
+        // The top of the stack always goes in the wave: it's the print that
+        // stays on show while the stack opens, so it is started off in the
+        // middle of the first screenful (`seat`) and settles near there.
+        const top = queue.indexOf(0)
+        let wave = count
+        const rankFor = !tall ? () => queue : (x, y) => {
+          const first = []
+          const rest = []
+          for (let i = 0; i < count; i++) (i === top || th / 2 + y[i] < view ? first : rest).push(i)
+          first.sort((a, b) => queue[a] - queue[b])
+          rest.sort((a, b) => y[a] - y[b])
+          wave = first.length
+          const rank = new Array(count)
+          first.concat(rest).forEach((i, k) => { rank[i] = k })
+          return rank
+        }
+        const { spots, order } = heap(
           ratios,
-          places.current.map((q) => q.weight),
+          weights,
           places.current.map((q) => q.rot),
-          places.current.map((q) => q.order),
+          rankFor,
           pad, (tw * SPREAD_X) / 100, (th * SPREAD_Y) / 100,
+          tall && top >= 0 ? { i: top, y: (view - th) / 2 } : null,
         )
+        settled = { spots, order, wave }
       }
-      const rest = settled
+      const { spots, order, wave } = settled
 
-      // Scaled up for the stack, the biggest print must still fit on the table.
+      // Scaled up for the stack, the biggest print must still fit on the
+      // screenful the stack sits in.
       let widest = 0
       let tallest = 0
-      rest.forEach((spot, i) => {
+      spots.forEach((spot, i) => {
         widest = Math.max(widest, spot.w)
         tallest = Math.max(tallest, slotHeight(spot.w, ratios[i], pad))
       })
-      stackScale.current = Math.max(1, Math.min(STACK_SCALE, (tw * 0.85) / widest, (th * 0.85) / tallest))
+      stackScale.current = Math.max(1, Math.min(STACK_SCALE, (tw * 0.85) / widest, (view * 0.85) / tallest))
 
-      const count = places.current.length
       for (let i = 0; i < count; i++) {
         const el = slots.current[i]
         const place = places.current[i]
-        const spot = rest[i]
+        const spot = spots[i]
         if (!el || !place || !spot) continue
         el.style.width = `${spot.w}px`
+        // A print that leaves the stack early sits near the top of it, and
+        // stays above the ones that leave after it once they've all landed -
+        // which is what the uncover pass in `heap` assumed.
+        el.style.setProperty('--z', `${10 + (count - order[i])}`)
         place.to = { rot: place.rot }
         // left/top stay fixed at the table centre, so both endpoints are kept
         // as pixel offsets from it. Scroll frames then change transform only,
         // and the movement stays on the compositor instead of relaying out all
-        // forty prints.
+        // forty prints. The stack is centred in the first screenful of the
+        // table, which on a tall table is above its centre.
         place.fromPx = {
           x: ((place.from.x - 50) / 100) * tw,
-          y: ((place.from.y - 50) / 100) * th,
+          y: ((place.from.y - 50) / 100) * view - overhang / 2,
         }
         place.toPx = { x: spot.x, y: spot.y }
         place.lastE = null
@@ -622,10 +723,44 @@ function Favourites({ photos, sizes }) {
       const box = stage.getBoundingClientRect()
       const sceneBox = scene.getBoundingClientRect()
       rangeStart = scene.scrollTop + box.top - sceneBox.top - stickyTop
-      rangeEnd = Math.min(
-        rangeStart + box.height - pin.offsetHeight,
-        scene.scrollHeight - scene.clientHeight,
-      )
+      const reach = scene.scrollHeight - scene.clientHeight - rangeStart
+      // How long the stage stays pinned, and how far past that a tall table
+      // carries on scrolling before its foot reaches the bottom of the screen.
+      const pinned = Math.min(box.height - pin.offsetHeight, reach)
+      const end = Math.min(pinned + overhang, reach)
+      live = pinned > 0
+      cueSpan.current = Math.max(1, pinned * 0.18)
+
+      // Each print's two scroll points, in its turn. The wave is staggered
+      // over the pinned stretch: each print sets off a little after the last,
+      // and takes 0.6 of it to land. Below the first screenful, a print lands
+      // as its spot passes LAND_AT of the way down the screen - squeezed up a
+      // touch so the last of them still lands before the page runs out - and
+      // sets off FLIGHT of a screen's scrolling before that, from the stack
+      // now scrolled away above, so it drops in from the top of the screen.
+      const below = (i) => chrome + th / 2 + spots[i].y - LAND_AT * viewH
+      let deepest = 0
+      for (let i = 0; i < count; i++) if (order[i] >= wave) deepest = Math.max(deepest, below(i))
+      const squeeze = deepest > 0 ? Math.min(1, (end - pinned) / deepest) : 0
+      const turns = Array.from({ length: count }, (_, i) => i).sort((a, b) => order[a] - order[b])
+      let last = -Infinity
+      for (const i of turns) {
+        const place = places.current[i]
+        if (!place) continue
+        let t0
+        let t1
+        if (order[i] < wave) {
+          t0 = (wave > 1 ? order[i] / (wave - 1) : 0) * 0.34 * pinned
+          t1 = t0 + 0.6 * pinned
+        } else {
+          t1 = pinned + Math.max(0, below(i)) * squeeze
+          t0 = t1 - FLIGHT * viewH
+        }
+        // Never ahead of the print above it in the stack.
+        place.t0 = Math.max(t0, last)
+        place.t1 = Math.max(t1, place.t0 + 1)
+        last = place.t0
+      }
       track()
     }
 
@@ -654,8 +789,8 @@ function Favourites({ photos, sizes }) {
     // `stage.parentElement` is `.story-fav`, which is exactly as tall as the
     // stage this effect sizes itself - so it only ever reports this effect's
     // own output back to it. With nothing re-measuring, the range kept its
-    // first-frame values, `track` fell through to its `rangeEnd > rangeStart`
-    // fallback and painted p=1, and the prints sat permanently spread with
+    // first-frame values, `track` fell through to its no-range fallback and
+    // painted the end of the spill, and the prints sat permanently spread with
     // nothing left to scroll. It looked fine on a warm cache, where the photos
     // are already decoded before the first measure runs, and broke on exactly
     // the load that matters: a phone opening the page for the first time.
@@ -720,9 +855,8 @@ function Favourites({ photos, sizes }) {
                 className="story-fav-slot"
                 key={i}
                 ref={(el) => { slots.current[i] = el }}
-                /* Top of the pile goes first: the earlier a print's turn in the
-                   queue, the higher it sits while the stack is still whole. */
-                style={{ '--z': 10 + (photos.length - queue[i]) }}
+                /* --z, how high it lies in the stack, is set by `measure`:
+                   on a tall table it depends on where the print lands. */
               >
                 <button
                   type="button"
@@ -789,11 +923,12 @@ function photoAt(el) {
 // clip their overflow, and `.story-inner`'s entrance animation makes it a
 // containing block for anything fixed inside it.
 //
-// There's no close button: a click anywhere that isn't an arrow closes it, the
-// same gesture that opened it. On touch screens the arrows are hidden
-// (Story.css) and a sideways swipe steps through the photos instead - the photo
-// follows the finger, and lets go either into the slide to the next one or
-// back to the middle.
+// There are no buttons: a click on the photo closes it, the same gesture that
+// opened it, and a click anywhere else steps through the photos - the previous
+// one from the left half of the screen, the next from the right. The arrow
+// keys step too, and Escape closes. On touch screens a sideways swipe steps as
+// well - the photo follows the finger, and lets go either into the slide to
+// the next one or back to the middle.
 //
 // Stepping slides: the photo on show leaves one way while the next comes in
 // from the other, both starting from wherever they are at that moment. That's
@@ -810,8 +945,7 @@ function Lightbox({ photos, index, onClose, onStep }) {
   // carries no animation, which is what leaves it free to be dragged.
   const [slide, setSlide] = useState(null)
 
-  // Once, on open - not on every step, or tabbing to an arrow and pressing it
-  // would throw focus back to the dialog each time.
+  // Focus moves into the dialog once, on open.
   useEffect(() => { dialogRef.current?.focus() }, [])
 
   const go = useCallback((d) => {
@@ -898,11 +1032,11 @@ function Lightbox({ photos, index, onClose, onStep }) {
     if (Math.abs(dx) >= SWIPE_MIN) go(dx < 0 ? 1 : -1)
     else settle()
   }
-  const onClick = () => {
+  const onClick = (e) => {
     if (swiped.current) { swiped.current = false; return }
-    onClose()
+    if (e.target.closest('.story-lb-photo')) onClose()
+    else go(e.clientX < window.innerWidth / 2 ? -1 : 1)
   }
-  const arrow = (d) => (e) => { e.stopPropagation(); go(d) }
 
   // The photo on show, plus the one leaving while a slide runs. Kept in index
   // order so a photo that changes role keeps its place among the DOM nodes: a
@@ -927,9 +1061,6 @@ function Lightbox({ photos, index, onClose, onStep }) {
       onPointerCancel={settle}
       onPointerLeave={settle}
     >
-      <button type="button" className="story-lb-btn" onClick={arrow(-1)} aria-label="Previous photo">
-        <ChevronLeft aria-hidden="true" />
-      </button>
       <figure className="story-lb-frame">
         <div className="story-lb-stage">
           {layers.map((i) => {
@@ -958,9 +1089,6 @@ function Lightbox({ photos, index, onClose, onStep }) {
         </div>
         <figcaption className="story-lb-count">{index + 1} / {photos.length}</figcaption>
       </figure>
-      <button type="button" className="story-lb-btn" onClick={arrow(1)} aria-label="Next photo">
-        <ChevronRight aria-hidden="true" />
-      </button>
     </div>,
     document.body
   )

@@ -195,7 +195,11 @@
    the stack to open. Story.jsx owns the positions - it measures the scene, sets
    --fav-pin-h and the stage height, and writes each slot's compositor transform
    on scroll frames - so the only geometry here is what it can't do in a style
-   attribute. */
+   attribute.
+   On a phone the table is several screens tall, so the prints come out big
+   enough to see: the pin is taller than the screen, sticks with the stack in
+   its first screenful while that opens, then scrolls on as normal while the
+   rest of the prints drop into place further down. */
 .story-fav { width: 100%; }
 
 /* The stage's height is set inline by Story.jsx, from the measured scene rather
@@ -277,10 +281,13 @@
 
 /* The nudge to keep going, sat at the foot of the pinned area where a scroll
    hint is looked for. Story.jsx fades it out over the first fifth of the spill.
-   `position: absolute` resolves against the pin, which is already positioned. */
+   `position: absolute` resolves against the pin, which is already positioned.
+   On a phone the pin runs on below the screen by --fav-overhang (the table is
+   taller than one screenful there), so the cue is lifted by that much to sit
+   at the foot of what's on screen. */
 .story-fav-cue {
   position: absolute;
-  bottom: 0;
+  bottom: var(--fav-overhang, 0px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -319,20 +326,19 @@
 
 /* ---------------- Lightbox ----------------
    Portalled to <body>, so it clears the scene's overflow and the app's.
-   One row: arrow, photo with its count underneath, arrow. The arrows sit beside
-   the photo rather than over it, and the photo's width allowance leaves room
-   for them. */
+   The photo with its count underneath, centred, and no buttons: a click on
+   either side of the photo steps through them (Story.jsx). */
 .story-lightbox {
   --lb-pad: 28px;
-  --lb-gap: 20px;
-  --lb-btn: 46px;
+  /* The least room the photo leaves either side - kept clear as somewhere to
+     click, or a wide photo on a laptop would leave nowhere to step from. */
+  --lb-side: 94px;
   position: fixed;
   inset: 0;
   z-index: 50; /* over the navbar (30), under the page-transition curtain (70) */
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--lb-gap);
   padding: var(--lb-pad);
   /* No backdrop-filter: at 86% opacity the blur is invisible, but it still
      re-blurred the whole screen every frame over the drifting orbs. */
@@ -345,15 +351,40 @@
   --lb-ease: cubic-bezier(.22, .8, .3, 1);
   /* A sliding photo never pushes the page out sideways. */
   overflow: hidden;
-  /* Any click closes it, so say so. Pinch-zoom stays; single-finger panning is
-     handed to the swipe handler instead of the browser. */
-  cursor: zoom-out;
+  /* Pinch-zoom stays; single-finger panning is handed to the swipe handler
+     instead of the browser. */
   touch-action: pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
 }
 .story-lightbox:focus { outline: none; }
+/* A click either side of the photo steps through them (Story.jsx splits the
+   screen down the middle), so each half of the backdrop wears a round arrow
+   cursor saying which way it goes. These halves are only here for the cursor:
+   a click on one lands on the lightbox itself. z-index -1 keeps them under the
+   photo - the lightbox's own z-index makes it the stacking context, so they
+   still sit over its background. */
+.story-lightbox::before,
+.story-lightbox::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: -1;
+}
+.story-lightbox::before {
+  left: 0;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='rgba(21,50,74,0.6)' stroke='white' stroke-opacity='0.6'/%3E%3Cpath d='M18.5 10.5 13 16l5.5 5.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, w-resize;
+}
+.story-lightbox::after {
+  right: 0;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='rgba(21,50,74,0.6)' stroke='white' stroke-opacity='0.6'/%3E%3Cpath d='M13.5 10.5 19 16l-5.5 5.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, e-resize;
+}
 .story-lb-frame {
+  /* Clicks anywhere in the frame but the photo - the count, the gap above it -
+     go through to the arrow halves behind, cursor and all. */
+  pointer-events: none;
   margin: 0;
   min-width: 0;
   display: flex;
@@ -362,12 +393,12 @@
   gap: 14px;
 }
 /* Sized by the photo on show. While a slide runs, the one leaving is laid over
-   it, centred, without taking up room of its own - so the frame, the count and
-   the arrows don't jump about when the two photos are different shapes. */
+   it, centred, without taking up room of its own - so the frame and the count
+   don't jump about when the two photos are different shapes. */
 .story-lb-stage { position: relative; }
 .story-lb-photo {
   display: block;
-  max-width: min(calc(100vw - 2 * (var(--lb-pad) + var(--lb-gap) + var(--lb-btn))), 1080px);
+  max-width: min(calc(100vw - 2 * var(--lb-side)), 1080px);
   /* Less the count line and its gap, so photo and count fit together. */
   max-height: calc(84vh - 30px);
   width: auto;
@@ -376,6 +407,9 @@
   background: var(--glass-bg);
   border-radius: 6px;
   box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7);
+  /* A click on the photo is what closes it. */
+  pointer-events: auto;
+  cursor: zoom-out;
   /* The spring back to the middle after a drag too short to count as a swipe.
      Held off while the finger is down (data-drag), or the photo would trail
      behind it. */
@@ -408,26 +442,6 @@
   from { transform: translateX(var(--from, calc(var(--dir) * var(--lb-slide)))); opacity: var(--from-o, 0); }
   to { transform: none; opacity: 1; }
 }
-.story-lb-btn {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--lb-btn);
-  height: var(--lb-btn);
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-  cursor: pointer;
-  transition: background 200ms ease, border-color 200ms ease;
-  /* Over a photo sliding past underneath. */
-  position: relative;
-  z-index: 1;
-}
-.story-lb-btn:hover { background: rgba(255, 255, 255, 0.28); border-color: rgba(255, 255, 255, 0.6); }
-.story-lb-btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
-.story-lb-btn svg { width: 22px; height: 22px; }
 .story-lb-count {
   font-family: var(--font-ui);
   font-size: 12px;
@@ -437,12 +451,10 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* Touch screens swipe between photos instead, so the arrows go and the photo
-   takes the width they were holding. */
+/* Touch screens swipe between photos, so the photo takes nearly the whole
+   width - a tap above or below it still steps. */
 @media (pointer: coarse) {
-  .story-lightbox { --lb-pad: 16px; }
-  .story-lb-btn { display: none; }
-  .story-lb-photo { max-width: min(calc(100vw - 2 * var(--lb-pad)), 1080px); }
+  .story-lightbox { --lb-pad: 16px; --lb-side: 16px; }
 }
 
 /* Deliberately NOT gated on `prefers-reduced-motion`. An earlier version showed

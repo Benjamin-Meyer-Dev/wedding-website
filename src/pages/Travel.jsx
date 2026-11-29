@@ -240,9 +240,6 @@ export default function Travel() {
 
         <section className="travel-section">
           <h2 className="travel-section-title rev" style={{ '--rd': '660ms' }}>Drive Times</h2>
-          <p className="travel-section-sub rev" style={{ '--rd': '680ms' }}>
-            Directions between every stop. Tap any route for live turn-by-turn.
-          </p>
           <Routes />
         </section>
       </div>

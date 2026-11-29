@@ -7,7 +7,7 @@ import './Faq.css'
 // longest of each: the parking question on the front (three lines on a phone,
 // above a 70px icon) and its answer on the back.
 const FAQS = [
-  { icon: 'time', q: 'When should I arrive?', a: 'Be seated by 1:30 PM. The ceremony begins at 2:00 sharp.' },
+  { icon: 'time', q: 'When should I arrive?', a: 'Be seated by 1:30 PM. The ceremony begins at 2:00 PM sharp.' },
   { icon: 'wear', q: 'What is the dress code?', a: 'We’d love for you to dress in church-friendly cocktail attire. Our wonderful wedding party will be dressed in blue on our special day!' },
   { icon: 'parking', q: 'Is there parking, or should we arrange a ride/shuttle?', a: 'There is parking at both the church and Rebel Creek. Feel free to leave your car at Rebel Creek overnight and hop on our shuttle to the Delta Hotel Waterloo. See the Travel page for details.' },
   // TODO(couple): the shuttle's departure time and pickup spot are deliberately
@@ -17,7 +17,7 @@ const FAQS = [
   { icon: 'shuttle', q: 'How do we get back to the hotel?', a: 'Our shuttle runs from Rebel Creek to the Delta Hotel Waterloo at the end of the night. Leave your car at the club overnight and pick it up in the morning.' },
   { icon: 'hotel', q: 'Is there a hotel block?', a: 'Yes! We have a hotel block at the Delta Hotel Waterloo. See the Travel page for the link and booking info.' },
   { icon: 'kids', q: 'Are kids invited?', a: 'As much as we love your little ones, we’ve decided to keep our wedding an adults-only celebration. Thanks for understanding!' },
-  { icon: 'plusOne', q: 'Can I bring a plus-one?', a: 'To help us keep things intimate, we’re only able to accommodate the guests named on your invitation. Thanks for understanding!' },
+  { icon: 'plusOne', q: 'Can I bring a plus-one?', a: 'To help us keep things intimate, we’re only able to accommodate the guests named on your invitation. Thank you for understanding!' },
   { icon: 'bar', q: 'Will there be an open bar?', a: 'Yes! Cocktails, wine, and a full bar until last call at 11:30 PM.' },
 ]
 
