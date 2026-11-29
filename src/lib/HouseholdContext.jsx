@@ -29,6 +29,13 @@ export function HouseholdProvider({ children }) {
     // userId comes from the local session (getSession / the auth event), not
     // getUser(), which is a network round trip; RLS still scopes the query.
     async function load(userId) {
+      // A torn-down effect must not claim the load. StrictMode mounts, cleans
+      // up and remounts before getSession() resolves, and `loadedFor` survives
+      // that (refs persist across the remount): the dead effect's load would
+      // claim the user, the live one would see the claim and skip, and the
+      // dead one would then drop its result at `cancelled` below, leaving
+      // `loading` true for good (a blank RSVP page under `npm run dev`).
+      if (cancelled) return
       if (!userId) {
         loadedFor.current = null
         reset()

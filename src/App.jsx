@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import NavBar from './components/NavBar.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
@@ -10,6 +10,7 @@ import { supabase } from './lib/Supabase'
 import { HouseholdProvider } from './lib/HouseholdContext.jsx'
 import { isLiteMotion } from './lib/Motion.js'
 import { clearStoredAuth, useIdleLogout } from './lib/IdleLogout.js'
+import { waitForScene } from './lib/SceneReady.js'
 import './styles/App.css'
 
 // Everything past the first screen loads as its own chunk. The login and the
@@ -55,6 +56,18 @@ const clearStoredPage = () => { try { sessionStorage.removeItem(PAGE_KEY) } catc
 
 const COVER_MS = 380
 const REVEAL_MS = 420
+// Longest the shut curtain waits for the incoming scene to be drawable (see
+// SceneReady.js). Warm, it's ~100ms; the cap is for a first visit on a phone.
+const SCENE_WAIT_MS = 900
+// The same wait under the loading screen. A little longer: it is the visit's
+// first draw of anything photographic, and the mark is still on screen.
+const INTRO_WAIT_MS = 1200
+// How far into the loader's 600ms fade the first scene's entrance starts: the
+// mark is about half gone, so the two overlap briefly rather than the page
+// building in underneath a monogram that is still mostly there.
+const INTRO_RELEASE_MS = 240
+// From the loader leaving to the first scene's entrance having finished.
+const INTRO_SETTLE_MS = 800
 // Sentinel `pending` target: the curtain is covering the LOGIN, and at the
 // midpoint it swaps the auth gate to the app instead of switching pages.
 const ENTER_APP = '__enter-app__'
@@ -64,23 +77,41 @@ function LazyPage({ name }) {
   return Page ? <Page /> : null
 }
 
+// Memoised, with stable props, so the curtain's phase changes don't
+// re-render the page and the navbar: a navigation is four App renders, one of
+// them on the reveal's first frame. Likewise the intro's steps for the login.
+const Scene = memo(function Scene({ page }) {
+  return page === 'home' ? <Home /> : <LazyPage name={page} />
+})
+const MemoNavBar = memo(NavBar)
+const MemoLogin = memo(Login)
+
 export default function App() {
   const [session, setSession] = useState(null)
   const [authReady, setAuthReady] = useState(false)
-  // introExiting: the loader has started fading out — render the app/login
-  //   BEHIND it so the loader crossfades to reveal it (smooth handoff).
-  // introDone: the loader has fully faded — unmount it.
-  const [introExiting, setIntroExiting] = useState(false)
-  const [introDone, setIntroDone] = useState(false)
+  // The intro, in order:
+  //   'playing'  - the loading screen alone;
+  //   'mounting' - the first scene is mounted beneath it, held at frame zero,
+  //                while it decodes and the GPU catches up (SceneReady.js);
+  //   'exiting'  - the loader fades out, and the scene's entrance is released
+  //                INTRO_RELEASE_MS into that fade;
+  //   'done'     - the loader has gone.
+  const [intro, setIntro] = useState('playing')
+  // The loader has held the screen for its minimum time.
+  const [introShown, setIntroShown] = useState(false)
+  const [introReleased, setIntroReleased] = useState(false)
   const [page, setPage] = useState(readStoredPage)
   // What the auth gate shows. Deliberately lags `session` on sign-in so the
   // curtain can sweep over the login BEFORE the app swaps in beneath it.
   const [gate, setGate] = useState('login')
 
   // Curtain transition: 'idle' -> 'cover' (sweep in) -> 'swapped' (held shut
-  // while the new scene mounts and paints) -> 'reveal'.
+  // while the new scene mounts and becomes drawable) -> 'reveal'.
   const [phase, setPhase] = useState('idle')
   const [pending, setPending] = useState(null)
+
+  // The app shell. Its images are what the curtain and the loader wait on.
+  const appRef = useRef(null)
 
   // The auth listener is registered once; read the live gate through a ref.
   const gateRef = useRef(gate)
@@ -147,14 +178,13 @@ export default function App() {
   useIdleLogout(Boolean(session), handleAway)
 
   // Drive the curtain timeline.
-  // The swap and the reveal used to land in the same commit, so the frame that
-  // built the whole new scene (DOM, style, layout, image decode, a dozen
-  // entrance animations starting) was also the reveal's first frame - the
-  // iris visibly hitched as it opened. And when the scene's chunk hadn't
-  // arrived yet, Suspense left the scene empty and it popped in mid-reveal.
-  // Now the cover waits for the chunk, swaps, and stays shut ('swapped') until
-  // that heavy frame has painted; only then does it open on a scene that is
-  // already there.
+  // The cover waits for the chunk, swaps, and stays shut ('swapped') until the
+  // new scene can be drawn. Revealing as soon as the swap had painted (the old
+  // double requestAnimationFrame) was too early: on a first visit the GPU was
+  // still decoding the scene's photos and compiling shaders when the reveal
+  // began, presented no frames for 200-250ms, and the iris sat shut and then
+  // snapped open (see SceneReady.js). The scene's entrances are held until
+  // the reveal (`.is-held`), so they play as the curtain opens.
   useEffect(() => {
     if (phase === 'cover') {
       let cancelled = false
@@ -171,19 +201,56 @@ export default function App() {
       return () => { cancelled = true; clearTimeout(t) }
     }
     if (phase === 'swapped') {
-      // This effect runs after the swap's commit; the first frame callback
-      // fires before that commit's paint, the second after it.
-      let f2 = 0
-      const f1 = requestAnimationFrame(() => {
-        f2 = requestAnimationFrame(() => setPhase('reveal'))
-      })
-      return () => { cancelAnimationFrame(f1); cancelAnimationFrame(f2) }
+      const ctl = new AbortController()
+      waitForScene(appRef.current, { maxMs: SCENE_WAIT_MS, signal: ctl.signal })
+        .then(() => { if (!ctl.signal.aborted) setPhase('reveal') })
+      return () => ctl.abort()
     }
     if (phase === 'reveal') {
       const t = setTimeout(() => { setPhase('idle'); setPending(null) }, REVEAL_MS)
       return () => clearTimeout(t)
     }
   }, [phase, pending])
+
+  // ---- The intro ----
+  // Mount the first scene once the loader has had its moment AND the auth gate
+  // is known. Mounting on the timer alone let a slow session restore fade the
+  // loader out onto an empty scene, which then popped in.
+  useEffect(() => {
+    if (intro === 'playing' && introShown && authReady) setIntro('mounting')
+  }, [intro, introShown, authReady])
+
+  useEffect(() => {
+    if (intro === 'mounting') {
+      // The mount is the heaviest frame of the visit, and the GPU's first draw
+      // of the photos follows it. The loader's mark is standing still, so both
+      // happen out of sight; the fade begins once the scene is ready.
+      const ctl = new AbortController()
+      waitForScene(appRef.current, { maxMs: INTRO_WAIT_MS, signal: ctl.signal })
+        .then(() => { if (!ctl.signal.aborted) setIntro('exiting') })
+      return () => ctl.abort()
+    }
+    if (intro === 'exiting') {
+      const t = setTimeout(() => setIntroReleased(true), INTRO_RELEASE_MS)
+      return () => clearTimeout(t)
+    }
+  }, [intro])
+
+  // Stable callbacks so the loader's timers don't reset when App re-renders.
+  const handleIntroShown = useCallback(() => setIntroShown(true), [])
+  const handleIntroDone = useCallback(() => setIntro('done'), [])
+  const introDone = intro === 'done'
+
+  // The first scene's entrance runs ~1.2s from its release, so it is still
+  // building in when the loader goes. The email prompt dims the whole page,
+  // so it waits for the entrance to finish. (After a sign-in this is long
+  // past, and the prompt opens under the curtain as before.)
+  const [introSettled, setIntroSettled] = useState(false)
+  useEffect(() => {
+    if (!introDone) return
+    const t = setTimeout(() => setIntroSettled(true), INTRO_SETTLE_MS)
+    return () => clearTimeout(t)
+  }, [introDone])
 
   // Remember the current scene so a refresh comes back to it.
   useEffect(() => { writeStoredPage(page) }, [page])
@@ -197,18 +264,19 @@ export default function App() {
     if (LOADERS[page]) LOADERS[page]().catch(() => {})
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const navigate = (target) => {
-    if (target === page || phase !== 'idle') return
+  // NavBar is memoised, so it gets stable callbacks that read the latest state.
+  const latest = useRef({ page, phase })
+  useLayoutEffect(() => { latest.current = { page, phase } })
+
+  const navigate = useCallback((target) => {
+    if (target === latest.current.page || latest.current.phase !== 'idle') return
     // Ask for the chunk at click time as well as on idle: on a cold cache the
     // curtain's 380ms cover then doubles as the loading window.
     if (LOADERS[target]) LOADERS[target]().catch(() => {})
     setPending(target)
     setPhase('cover')
-  }
-
-  // Stable callbacks so the loader's timers don't reset when introExiting flips.
-  const handleIntroExit = useCallback(() => setIntroExiting(true), [])
-  const handleIntroDone = useCallback(() => setIntroDone(true), [])
+  }, [])
+  const signOut = useCallback(() => supabase.auth.signOut(), [])
 
   // Warm every page chunk once the guest is in and the entrance has settled, so
   // navigation never actually waits on a network round trip. Idle-scheduled and
@@ -235,13 +303,15 @@ export default function App() {
     return () => { cancelled = true; if (handle != null) cancelIdle(handle) }
   }, [gate, introDone])
 
-  // Show the app/login as soon as the loader begins exiting, so it sits beneath
-  // the fading loader and is revealed by the crossfade.
-  const showApp = introExiting || introDone
-
-  const intro = !introDone ? (
-    <LoadingScreen onExit={handleIntroExit} onDone={handleIntroDone} />
-  ) : null
+  // The scene exists from the moment the loader starts to leave, but it waits
+  // on frame zero (see `.is-held` in Scene.css) until it is actually shown:
+  // under the loader until the mark is half gone, under the curtain until the
+  // reveal.
+  const showApp = intro !== 'playing'
+  // Under the loader the held scene is also veiled (drawn at 1%), as nothing
+  // else hides it there.
+  const veiled = intro === 'mounting' || (intro === 'exiting' && !introReleased)
+  const held = veiled || phase === 'swapped'
 
   const curtain = phase !== 'idle' ? (
     <div className={`curtain curtain--${phase}`} aria-hidden="true">
@@ -252,68 +322,53 @@ export default function App() {
     </div>
   ) : null
 
-  let view
-  if (!authReady) {
-    view = (
-      <div className="app">
-        <BackgroundOrbs />
-        <SceneDecor />
-      </div>
-    )
-  } else if (gate === 'login') {
-    view = (
-      <div className="app">
-        <BackgroundOrbs />
-        <SceneDecor />
-        {/* Render once the loader starts fading so it crossfades to the login. */}
-        {showApp && <Login />}
-        {/* The sign-in curtain covers the login here; after the gate flips,
-            the app tree below picks it up mid-transition for the reveal. */}
-        {curtain}
-      </div>
-    )
-  } else {
-    view = (
-      <HouseholdProvider>
-        <div className={`app app--page-${page}`}>
-          <BackgroundOrbs />
-          <SceneDecor />
-          {/* Render once the loader starts fading so it crossfades to the page. */}
-          {showApp && (
-            <>
-              <NavBar
-                page={page}
-                onNavigate={navigate}
-                onSignOut={() => supabase.auth.signOut()}
-              />
-              <main className="main">
-                {/* No fallback UI: a chunk that isn't ready yet simply leaves the
-                    scene empty for a frame or two behind the curtain, which is
-                    quieter than a spinner flashing in and out. */}
-                <Suspense fallback={null}>
-                  {page === 'home' ? <Home /> : <LazyPage name={page} />}
-                </Suspense>
-              </main>
-              {/* one-time "email me the site link" offer; renders nothing once answered */}
-              <EmailLinkPrompt />
-            </>
-          )}
-          {curtain}
-        </div>
-      </HouseholdProvider>
-    )
-  }
-
-  // The loader sits OUTSIDE the branches above, at a fixed slot in a root
-  // fragment. Inside them it moved when getSession() resolved (a different
-  // child index in the login tree, a HouseholdProvider root in the app tree),
-  // so React unmounted it and mounted a fresh one, replaying the intro from
-  // the start. It is position: fixed, and .app sets no z-index, so leaving
-  // .app doesn't change how it stacks over the page.
+  // One shell for every state, with each child in a fixed slot. The orbs,
+  // the corner sprigs and the curtain used to sit inside per-gate branches
+  // (a bare shell while auth loaded, the login's, the app's under its own
+  // HouseholdProvider root), so every gate change remounted them: on a
+  // signed-in reload the orbs, mid fade-in behind the loader, dropped back to
+  // nothing and started again, and signing out flashed the background.
+  // The loader sits outside, after the shell: it is position: fixed and .app
+  // sets no z-index, so that doesn't change how it stacks over the page.
   return (
     <>
-      {view}
-      {intro}
+      <div
+        ref={appRef}
+        className={`app${gate === 'app' ? ` app--page-${page}` : ''}${held ? ' is-held' : ''}${veiled ? ' is-veiled' : ''}`}
+      >
+        <BackgroundOrbs />
+        <SceneDecor />
+        {showApp && gate === 'login' && <MemoLogin />}
+        {/* Mounted as soon as the gate is known, so the household is fetched
+            while the loader is still up; the scene itself waits for showApp. */}
+        {gate === 'app' && (
+          <HouseholdProvider>
+            {showApp && (
+              <>
+                <MemoNavBar page={page} onNavigate={navigate} onSignOut={signOut} />
+                <main className="main">
+                  {/* No fallback UI: a chunk that isn't ready yet simply leaves
+                      the scene empty for a frame or two behind the curtain,
+                      which is quieter than a spinner flashing in and out. */}
+                  <Suspense fallback={null}>
+                    <Scene page={page} />
+                  </Suspense>
+                </main>
+                {/* one-time "email me the site link" offer; renders nothing once answered */}
+                <EmailLinkPrompt ready={introSettled} />
+              </>
+            )}
+          </HouseholdProvider>
+        )}
+        {curtain}
+      </div>
+      {!introDone && (
+        <LoadingScreen
+          exiting={intro === 'exiting'}
+          onShown={handleIntroShown}
+          onDone={handleIntroDone}
+        />
+      )}
     </>
   )
 }

@@ -1,16 +1,31 @@
 -- Creates a login for every household that doesn't have one yet — SQL-editor
--- version of scripts/create-household-logins.mjs, same username rule:
--- the household's distinct surnames, alphabetical, max two, lowercased with
--- spaces/punctuation stripped ("Van Dam" + "Meyer" -> meyervandam). A taken
--- username gets a number (smith2).
+-- version of scripts/create-household-logins.mjs, same username rule: every
+-- guest's first initial plus surname, lowercased with accents/spaces/
+-- punctuation stripped. Guests who share a surname share it once, their
+-- initials in front in alphabetical order; different surnames follow one
+-- another alphabetically:
+--   Tom Smith                                 -> tsmith
+--   Anna & Tom Smith (or Tom & Anna)          -> atsmith
+--   Anna Smith & Tom Jones                    -> tjonesasmith
+--   Diego, Elena, Luis, Maria & Sofia Garcia  -> delmsgarcia
+-- A taken username gets a number (atsmith2), handed out in the order the
+-- households were created, as the script does.
 --
 -- Every new login gets the password set on the `pw` line below. Writing to
 -- auth.users directly skips Supabase's minimum-length rule, so short test
 -- passwords work — change them before invitations go out.
 --
--- Households with no guests, or a guest without a last_name, are skipped
--- (listed under Messages / notices). Safe to re-run: households that already
--- have a login are left alone.
+-- Households with no guests, or a guest missing a first or last name, are
+-- skipped (listed under Messages / notices). Safe to re-run: households that
+-- already have a login are left alone.
+
+-- Same clean-up as the login form (normalizeUsername in src/pages/Login.jsx):
+-- NFD splits "ü" into "u" + an accent mark, so only the mark is stripped and
+-- "Müller" becomes "muller", matching what a guest typing it signs in as.
+-- pg_temp: exists only for this run, nothing is left behind in the database.
+create or replace function pg_temp.slug(s text) returns text
+language sql immutable
+as $$ select regexp_replace(lower(normalize(coalesce(s, ''), NFD)), '[^a-z0-9]', '', 'g') $$;
 
 do $$
 declare
@@ -22,21 +37,27 @@ declare
 begin
   for h in
     select hh.id, hh.display_name,
-      (select string_agg(s, '' order by s) from (
-         select s from (
-           select distinct regexp_replace(lower(g.last_name), '[^a-z0-9]', '', 'g') as s
+      -- each surname (alphabetical) led by its guests' initials (alphabetical)
+      (select string_agg(grp.initials || grp.surname, '' order by grp.surname collate "C")
+       from (
+         select n.surname, string_agg(n.initial, '' order by n.initial collate "C") as initials
+         from (
+           select pg_temp.slug(g.last_name) as surname,
+                  left(pg_temp.slug(g.first_name), 1) as initial
            from public.guests g where g.household_id = hh.id
-         ) d where s <> '' order by s limit 2
-       ) top2) as base,
+         ) n
+         group by n.surname
+       ) grp) as base,
       exists (select 1 from public.guests g
-              where g.household_id = hh.id and coalesce(trim(g.last_name), '') = '') as missing,
+              where g.household_id = hh.id
+                and (pg_temp.slug(g.last_name) = '' or pg_temp.slug(g.first_name) = '')) as missing,
       exists (select 1 from public.guests g where g.household_id = hh.id) as has_guests
     from public.households hh
     where hh.user_id is null
-    order by 3
+    order by hh.created_at
   loop
     if not h.has_guests or h.missing or h.base is null then
-      raise notice 'SKIPPED %: no guests, or a guest has no last_name', h.display_name;
+      raise notice 'SKIPPED %: no guests, or a guest is missing a first or last name', h.display_name;
       continue;
     end if;
 

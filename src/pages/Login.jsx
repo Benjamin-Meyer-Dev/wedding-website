@@ -7,10 +7,10 @@ import './Login.css'
 
 const USERNAME_DOMAIN = 'wedding.local'
 
-// Usernames are the household's surnames squashed together ("smithjones",
-// scripts/create-household-logins.mjs), so forgive however a guest types
-// them: "Smith Jones", "smith-jones" and "Smíth" all sign in. Keep in sync
-// with slug() in that script.
+// Usernames are the guests' initials and surnames squashed together
+// ("atsmith", scripts/create-household-logins.mjs), so forgive however a
+// guest types them: "A.T. Smith", "at-smith" and "AT Smíth" all sign in. Keep
+// in sync with slug() in that script and in supabase/create-household-logins.sql.
 const normalizeUsername = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 64)
 
 export default function Login() {

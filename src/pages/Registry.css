@@ -1,186 +1,188 @@
-/* Compound `.scene.registry` to outrank base `.scene` regardless of CSS import order. */
+/* Flex column with two grow spacers (::before/::after), as on the travel page.
+   When everything fits, the spacers split the slack and the cards sit
+   vertically centred; once the content is taller than the screen (short
+   landscape, small phones) the spacers collapse to their min-heights (navbar
+   clearance up top, the shared --scene-bottom gap below) and the page scrolls
+   without clipping the header. The bottom gap lives on the ::after spacer, a
+   real flex item, because mobile Safari doesn't reliably paint a scroll
+   container's padding-bottom at the scroll end.
+   Compound `.scene.registry` (0,2,0) beats base `.scene` regardless of the
+   order the CSS loads in. */
 .scene.registry {
-  /* Flex column sized to the viewport: the header takes its natural height and
-     the showcase fills the rest, shrinking (photo scales, list scrolls) so the
-     page itself never needs to scroll. overflow-y is only a fallback for very
-     short screens where even the shrunk content can't fit. */
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: normal;
   overflow-y: auto;
-  scrollbar-gutter: stable both-edges; /* keep header centred whether or not it scrolls */
-  padding: var(--content-top) 32px 0;
+  scrollbar-gutter: stable both-edges; /* keep the header centred whether or not it scrolls */
+  padding: 0 32px;
 }
-/* The bottom gap is a real flex item rather than the scene's padding-bottom,
-   matching how every other scene ends (see the note on .scene.travel): a scroll
-   container's padding-bottom is not reliably painted at the scroll end on
-   mobile Safari, and this page does scroll on short screens. `flex: 0 0` (no
-   grow) makes it a fixed gap rather than one of the centring spacers, and it
-   replaces an equal padding-bottom, so the layout above is unchanged —
-   removing the padding grows the content box by exactly the spacer's height. */
-.scene.registry::after { content: ''; flex: 0 0 var(--scene-bottom); }
+.scene.registry::before,
+.scene.registry::after { content: ''; flex: 1 1 0; }
+.scene.registry::before { min-height: var(--content-top); }
+.scene.registry::after { min-height: var(--scene-bottom); }
 .registry::-webkit-scrollbar { width: 6px; }
 
 .registry-inner {
   width: 100%;
   max-width: 1240px;
-  margin: 0 auto;
-  flex: 1;            /* fill the scene height so the showcase can size to fit */
-  min-height: 0;      /* allow the showcase (and its list) to shrink/scroll */
+  flex: none;   /* natural height; the scene scrolls, the inner doesn't */
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* `safe center`: when the showcase hits its 560px cap on tall screens the
-     leftover space splits above/below (vertically centered) instead of all
-     pooling at the bottom; on short screens it falls back to top-aligned. */
-  justify-content: safe center;
-  gap: 26px;
+  gap: 34px;
 }
-.registry-head { text-align: center; flex: none; }
-/* The .registry-inner gap already separates header and showcase, so drop the
-   extra .page-head bottom margin (compound selector to outrank .page-head). */
+/* .registry-inner's gap already separates the header from the cards, so drop
+   .page-head's own bottom margin (compound selector to outrank it). */
 .page-head.registry-head { margin-bottom: 0; }
 
-/* ---------------- Showcase: featured gift + picker ---------------- */
-.reg-showcase {
-  flex: 1;            /* fill the available height so the card + list show more rows */
-  min-height: 0;
-  max-height: 680px;  /* but don't let the hero card grow unbounded on tall screens */
+/* ---------------- Cards ---------------- */
+/* Cards wrap onto as many 300-400px slots per row as fit, centred as a group,
+   so one, two or three registries all sit balanced in the middle of the page.
+   Flex rather than a grid on purpose: a grid's `auto-fit` counts columns by
+   the 400px MAXIMUM, which dropped the third card onto its own row at desktop
+   widths where three fit comfortably. Flex fills each row by the 300px basis,
+   then grows the cards toward 400px. min-width: 0 lets a phone narrower than
+   300px shrink the card instead of pushing the page sideways. */
+.reg-cards {
   display: flex;
-  gap: 48px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 28px;
   width: 100%;
-  align-items: stretch;
-}
-/* Desktop floor: the showcase shrinks to fit the viewport only down to 420px,
-   then the scene scrolls instead of cropping the photo to a strip. The inner
-   column has to give up its min-height: 0 so the floor reaches the scene
-   (otherwise the showcase overflows the column and covers the bottom spacer).
-   Desktop only: the stacked layout below wants the opposite, a well that
-   shrinks so phones don't scroll. */
-@media (min-width: 1201px) {
-  .registry-inner { min-height: auto; }
-  .reg-showcase { min-height: 420px; }
 }
 
-.reg-feature {
-  flex: 1 1 56%;
+.reg-card {
+  position: relative;  /* holds the hover-shadow layer below */
+  flex: 1 1 300px;
+  max-width: 400px;
   min-width: 0;
-  min-height: 0;      /* let the photo shrink rather than force the page to scroll */
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  border-radius: 22px;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 380ms cubic-bezier(.33, 1, .68, 1);
 }
-.reg-stage-photo {
+/* The deep hover shadow is pre-painted on its own layer and only cross-fades,
+   as on the travel cards: transitioning box-shadow itself re-rasterises the
+   large blur on every frame. */
+.reg-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;  /* out to the border box, past the .glass 1px border */
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 44px 84px -34px rgba(58, 111, 149, 0.55);
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+.reg-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* ---- art (top of card): a photo, or a tinted panel with the icon ---- */
+.reg-card-art {
   position: relative;
-  flex: 1 1 auto;     /* fills the feature height; the overlaid foot sits at its base */
-  min-height: 200px;
-  border-radius: 24px;
+  /* The art is the only flexible part of the page, so on short desktop screens
+     it gives up height to keep everything on one screen: navbar clearance, the
+     header (~126px), two 34px gaps, the card details (~212px), the footnote
+     (~40px) and the --scene-bottom gap come to ~462px. 230px is the ceiling;
+     below 160px the page scrolls instead. dvh second so it wins where
+     supported (100vh overstates the height behind a mobile URL bar). */
+  height: clamp(160px, calc(100vh - var(--content-top) - 462px), 230px);
+  height: clamp(160px, calc(100dvh - var(--content-top) - 462px), 230px);
   overflow: hidden;
   display: grid;
   place-items: center;
   background-color: var(--accent);
+  /* Pulled out over the card's 1px .glass border on the top and sides, so
+     the image runs to the card's edge instead of sitting inside a thin white
+     frame. Being at the border box, it takes the card's full 22px corner. */
+  margin: -1px -1px 0;
+  border-radius: 22px 22px 0 0;
+}
+.reg-card-art.tone-0 { background-image: linear-gradient(150deg, var(--accent-soft), var(--accent)); }
+.reg-card-art.tone-1 { background-image: linear-gradient(150deg, var(--accent), var(--accent-deep)); }
+.reg-card-art.tone-2 { background-image: linear-gradient(150deg, var(--accent-deep), var(--ink-blue)); }
+.reg-card-art-icon {
+  width: 84px;
+  height: 84px;
+  color: rgba(255, 255, 255, 0.92);
+  /* hover-off: a slow, even settle (the hover-on leg is quicker, below) */
+  transition: transform .6s cubic-bezier(.25, .46, .45, .94);
+}
+/* The photo is its own layer so the hover zoom is a compositor-only transform
+   on it; .reg-card-art's overflow:hidden clips the zoomed edges. */
+.reg-card-photo {
+  position: absolute;
+  inset: 0;
   background-size: cover;
   background-position: center;
-  box-shadow: 0 34px 70px -30px rgba(21, 50, 74, 0.55);
-  animation: reg-in 520ms cubic-bezier(.33, 1, .68, 1);
-  /* Keep the card on its own compositor layer for good, not just while reg-in
-     runs. Chrome draws text on an animating layer with grayscale smoothing,
-     then swaps to ClearType-style subpixel smoothing when the layer is dropped
-     on the last frame. That swap nudged the title, Buy button and price pill
-     sideways, so every selection change ended in a visible snap (it happens
-     with an opacity-only fade too, so the scale isn't the cause). A permanent
-     layer renders the text the same way throughout, so the last frame matches
-     the resting state. */
-  will-change: transform;
+  transition: transform .7s cubic-bezier(.25, .46, .45, .94);
 }
-.reg-stage-photo.tone-0 { background-image: linear-gradient(150deg, var(--accent-soft), var(--accent)); }
-.reg-stage-photo.tone-1 { background-image: linear-gradient(150deg, var(--accent), var(--accent-deep)); }
-.reg-stage-photo.tone-2 { background-image: linear-gradient(150deg, var(--accent-deep), var(--ink-blue)); }
-@keyframes reg-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-
-.reg-stage-icon { color: rgba(255, 255, 255, 0.92); }
-.reg-stage-icon svg { width: 104px; height: 104px; display: block; }
-
-.reg-price {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  background: #fff;
-  /* keep the pill visible even when the photo behind it is white too */
-  border: 1px solid var(--rule);
-  color: var(--ink-blue);
-  font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.01em;
-  font-variant-numeric: lining-nums tabular-nums;
-  padding: 5px 12px;
-  border-radius: 999px;
-  box-shadow: 0 8px 20px -8px rgba(21, 50, 74, 0.55);
+/* A logo (a registry with `imageBg`) is shown whole rather than cropped: the
+   panel is wide on desktop but a narrow, tall thumbnail on phones, where
+   `cover` would cut the ends off it. Its background colour, set inline,
+   fills the rest of the panel. */
+.reg-card-photo--contain {
+  background-size: contain;
+  background-repeat: no-repeat;
 }
 
-/* purchase-status pill on the featured photo, opposite the price pill.
-   Plain white = bought by another guest; accent = bought by YOU. */
-.reg-flag {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #fff;
-  border: 1px solid var(--rule);
-  color: var(--text-soft);
-  font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.01em;
-  padding: 5px 12px;
-  border-radius: 999px;
-  box-shadow: 0 8px 20px -8px rgba(21, 50, 74, 0.55);
-  animation: reg-rise 520ms cubic-bezier(.25, .9, .35, 1);
-}
-.reg-flag svg { width: 13px; height: 13px; }
-.reg-flag--mine { background: var(--accent); border-color: var(--accent); color: #fff; }
-
-/* Solid white footer band holding the title + buy button — flush with the
-   card's edges (the card's overflow:hidden rounds its bottom corners), so
-   the accent button always stands out on a constant background. */
-.reg-stage-foot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
+/* ---- details (bottom of card) ---- */
+.reg-card-body {
+  flex: 1;   /* fills the card so every card's button lines up along the bottom */
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  padding: 14px 18px;
-  background: #fff;
-  border-top: 1px solid var(--rule-soft);
+  align-items: flex-start;
+  gap: 5px;
+  padding: 24px 28px 26px;
 }
-.reg-stage-foot-main {
-  display: flex;
+.reg-card-label {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 7px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
-.reg-feature-title {
-  margin: 0;
-  min-width: 0;       /* let a long title wrap instead of shoving the button off */
+/* Sized to the text (1em, so it follows the phone font size too) so the icon
+   only just clears the cap height instead of overhanging it. The small lift is
+   optical: at small sizes the browser snaps the caps up to a whole pixel, which
+   left a truly centred icon reading low. */
+.reg-card-label svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  opacity: 0.9;
+  transform: translateY(-0.04em);
+}
+.reg-card-name {
+  margin: 4px 0 0;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 38px;
-  line-height: 1.06;
-  color: var(--ink-blue); /* on the white footer band */
+  font-size: 30px;
+  line-height: 1.08;
+  color: var(--ink-blue);
   letter-spacing: -0.012em;
-  animation: reg-rise 520ms cubic-bezier(.25, .9, .35, 1);
 }
-@keyframes reg-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.reg-card-note {
+  margin: 6px 0 0;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-soft);
+}
+/* margin-top:auto pins the button to the bottom of the card, so cards whose
+   notes run to different lengths still line their buttons up; the padding is
+   the minimum gap above it. */
+.reg-card-foot { margin-top: auto; padding-top: 14px; }
 
-.reg-buy {
-  flex: none;
+/* Looks like a button, but the whole card is the link. */
+.reg-card-cta {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -193,314 +195,82 @@
   font-size: 10.5px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  text-decoration: none;
-  transition: background .2s ease, transform .2s cubic-bezier(.33, 1, .68, 1), box-shadow .2s ease;
-  /* no blue tap flash on mobile */
-  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;   /* a two-line pill reads as broken, even on a 320px phone */
+  transition: background .2s ease, box-shadow .2s ease;
 }
-.reg-buy svg {
+.reg-card-cta svg {
   width: 14px;
   height: 14px;
-  /* hover-off: same evenly-decelerating settle as the row icon chips */
+  flex: none;
   transition: transform .5s cubic-bezier(.25, .46, .45, .94);
 }
-.reg-buy:hover { background: var(--accent-deep); transform: translateY(-2px); box-shadow: 0 14px 28px -10px rgba(21, 50, 74, 0.55); }
-/* pointer-only: the arrow leads the way on hover (quick engage, slow settle) */
+/* no link yet: same shape, quietly greyed, so the card still looks finished */
+.reg-card-cta--pending {
+  background: var(--powder-mist);
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+}
+
+/* screen-reader-only "(opens in a new tab)" on live links */
+.reg-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Pointer-only, so a tap on a phone doesn't leave the card stuck lifted.
+   Only live links react: a "coming soon" card stays still. */
 @media (hover: hover) {
-  .reg-buy:hover svg {
-    transform: translateX(3px);
+  .reg-card[href]:hover { transform: translateY(-8px); }
+  .reg-card[href]:hover::after { opacity: 1; }
+  .reg-card[href]:hover .reg-card-photo {
+    transform: scale(1.05);
+    transition-duration: .5s;
+  }
+  .reg-card[href]:hover .reg-card-art-icon {
+    transform: scale(1.08) rotate(-4deg);
+    transition: transform .22s cubic-bezier(.33, 1, .68, 1);
+  }
+  .reg-card[href]:hover .reg-card-cta {
+    background: var(--accent-deep);
+    box-shadow: 0 14px 28px -10px rgba(21, 50, 74, 0.55);
+  }
+  /* the arrow leads the way out (quick engage, slow settle) */
+  .reg-card[href]:hover .reg-card-cta svg {
+    transform: translate(2px, -2px);
     transition: transform .22s cubic-bezier(.33, 1, .68, 1);
   }
 }
 
-/* ---------------- Self-reported purchase ribbon ---------------- */
-/* Full-width strip at the foot of the featured card: the strip ITSELF is the
-   toggle (tap to mark purchased, tap again to undo). Buying happens on the
-   store's site (the Buy button is only a link), so guests use this to tell us
-   what they bought. The three faces stack in one grid cell and crossfade,
-   while the accent ::before fill sweeps in from the left on mark and recedes
-   on undo — driven by transitions on the state classes (not remounts), so
-   both directions animate. */
-.reg-ribbon {
-  position: relative;
-  display: grid;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: var(--powder-mist);
-  overflow: hidden;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background .3s ease, transform .2s cubic-bezier(.33, 1, .68, 1);
-}
-.reg-ribbon:hover:not(.is-mine):not(:disabled) { background: rgba(58, 111, 149, 0.16); }
-.reg-ribbon:active:not(:disabled) { transform: scale(.99); }
-.reg-ribbon.is-other { background: var(--powder-deep); cursor: default; }
-/* the accent fill that sweeps across when YOU mark the gift */
-.reg-ribbon::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform .5s cubic-bezier(.33, 1, .68, 1);
-}
-.reg-ribbon.is-mine::before { transform: scaleX(1); }
-
-.reg-ribbon-face {
-  grid-area: 1 / 1;           /* all faces share the cell; tallest sets height */
-  position: relative;         /* paints above the ::before fill */
+/* ---------------- Footnote ---------------- */
+.reg-foot {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
   gap: 8px;
-  padding: 11px 14px;
-  font-family: var(--font-ui);
-  font-weight: 500;
-  font-size: 12.5px;
-  line-height: 1.35;
-  opacity: 0;
-  transform: translateY(5px);
-  pointer-events: none;
-  transition: opacity .28s ease, transform .45s cubic-bezier(.33, 1, .68, 1);
-}
-.reg-ribbon-face svg { width: 15px; height: 15px; flex: none; }
-.reg-ribbon-face--open { color: var(--accent-deep); }
-.reg-ribbon-face--mine { color: #fff; }
-.reg-ribbon-face--other { color: var(--text-soft); }
-.reg-ribbon:not(.is-mine):not(.is-other) .reg-ribbon-face--open { opacity: 1; transform: none; }
-.reg-ribbon.is-mine .reg-ribbon-face--mine { opacity: 1; transform: none; }
-.reg-ribbon.is-other .reg-ribbon-face--other { opacity: 1; transform: none; }
-/* the heart pops in just behind the sweeping fill */
-.reg-ribbon.is-mine .reg-ribbon-face--mine svg {
-  animation: heart-in 480ms cubic-bezier(.33, 1, .68, 1) 140ms both;
-}
-@keyframes heart-in {
-  from { opacity: 0; transform: scale(.4); }
-  to   { opacity: 1; transform: none; }
-}
-
-/* picker list — the wrapper is the flex track that stretches to the feature's
-   height; the list fills it absolutely so its own content can't grow the
-   showcase. When the items exceed that height the list scrolls internally,
-   keeping the featured (main) area always fully in frame. */
-.reg-list-wrap {
-  flex: 0 0 40%;
-  min-width: 0;
-  position: relative;
-  /* Recess the scroll area into its own "well" so it reads apart from the page
-     and the white rows pop against it. */
-  background: var(--powder-deep);
-  border: 1px solid var(--rule-soft);
-  border-radius: 20px;
-  box-shadow: inset 0 2px 12px -5px rgba(21, 50, 74, 0.22);
-  overflow: hidden; /* clip the scrolling rows to the rounded panel */
-}
-.reg-list {
-  position: absolute;
-  inset: 0;
-  list-style: none;
+  max-width: 60ch;
   margin: 0;
-  /* Inset within the well; the generous right padding is the clear gap between
-     the rows and the scrollbar (and clears the active row's slide). No
-     `scrollbar-gutter: stable` — rows use the full width until the scrollbar
-     appears, then shrink slightly to sit inside it. */
-  padding: 12px 18px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  /* `safe center`: centred while the items fit, top-aligned (and fully
-     scrollable — no clipped first row) once they overflow. */
-  justify-content: safe center;
-  gap: 10px;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-.reg-list::-webkit-scrollbar { width: 6px; }
-.reg-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 15px;
-  cursor: pointer;
-  text-align: left;
-  transition: background .25s ease, border-color .25s ease, transform .25s cubic-bezier(.33, 1, .68, 1), box-shadow .25s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.reg-row:hover { background: var(--powder-mist); }
-/* the chip shares the row's hover colour — go white with an accent border
-   so it doesn't vanish */
-.reg-row:hover .reg-row-icon { background: #fff; border-color: var(--rule); }
-.reg-row.is-active {
-  background: var(--glass-bg);
-  border-color: var(--accent);
-  transform: translateX(5px);
-  box-shadow: 0 14px 28px -18px rgba(58, 111, 149, 0.45);
-}
-/* static anchor for the purchased badge — the chip inside transforms on
-   hover, so the badge must hang off this wrapper to stay put */
-.reg-row-iconwrap {
-  position: relative;
-  flex: none;
-  display: grid;
-}
-.reg-row-icon {
-  width: 48px;
-  height: 48px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--powder-mist);
-  /* transparent at rest so the hover border doesn't shift layout */
-  border: 1px solid transparent;
-  color: var(--accent);
-  /* this transform leg is the hover-OFF: a long easeOutQuad settle. `ease`
-     front-loads ~85% of the return into the first 200ms, which reads as a
-     snap; easeOutQuad spreads the motion evenly and decelerates into rest. */
-  transition: background .25s ease, color .25s ease, border-color .25s ease,
-              transform .6s cubic-bezier(.25, .46, .45, .94);
-}
-.reg-row-icon svg { width: 24px; height: 24px; }
-/* pointer-only: the row's icon chip tilts awake under the cursor */
-@media (hover: hover) {
-  .reg-row:hover .reg-row-icon {
-    transform: scale(1.08) rotate(-4deg);
-    /* quick engage; the base rule's slower settle takes over on hover-off */
-    transition: background .25s ease, color .25s ease,
-                transform .22s cubic-bezier(.33, 1, .68, 1);
-  }
-}
-.reg-row.is-active .reg-row-icon { background: var(--accent); color: #fff; }
-/* name + price live in their own group: the texts baseline-align with each
-   other (the two fonts' metrics differ, so box-centering left the price
-   looking high) while the group as a whole stays centered in the row. */
-.reg-row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-}
-.reg-row-name {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-display);
-  font-size: 21px;
-  line-height: 1.2;
-  color: var(--ink-blue);
-  /* up to two lines instead of a single truncated line — names never get cut off */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  /* a word wider than the column wraps instead of clipping at the box edge */
-  overflow-wrap: break-word;
-  /* the clamp box clips at its edge, shearing descenders (the "y" in Honeymoon)
-     when line-height is tight; pad the box for room, pull layout back in with
-     negative margins. Symmetric so the text stays vertically centered next to
-     the price. */
-  padding: 3px 0;
-  margin: -3px 0;
-}
-/* purchased: a small badge on the icon chip; the name softens but stays
-   readable (no strikethrough — it's a gift list, not a chore list).
-   Muted check = another guest bought it; accent heart = you did. */
-.reg-row-done {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--text-muted);
-  color: #fff;
-  border: 2px solid #fff;
-}
-.reg-row-done svg { width: 10px; height: 10px; }
-.reg-row-done--mine { background: var(--accent); }
-/* badge pops in when a purchase lands (yours, or another guest's via realtime);
-   it hangs off the static .reg-row-iconwrap, so the chip's hover zoom/tilt
-   never moves it */
-.reg-row-done { animation: badge-in 300ms cubic-bezier(.33, 1, .68, 1); }
-@keyframes badge-in {
-  from { opacity: 0; transform: scale(.5); }
-  to   { opacity: 1; transform: none; }
-}
-/* another guest's purchase fades back (smoothly); your own stays bright */
-.reg-row-name { transition: opacity .3s ease; }
-.reg-row.is-done .reg-row-name { opacity: 0.6; }
-.reg-row.is-done .reg-row-price { color: var(--text-muted); }
-.reg-row.is-mine .reg-row-name { opacity: 1; }
-.reg-row.is-mine .reg-row-price { color: var(--accent-deep); }
-
-.reg-row-price {
-  flex: none;
-  /* sitting on the name's baseline, the smaller price reads optically low —
-     nudge it up toward the name's visual midline. A var so the mobile
-     box-centered layout can zero it and the swap animation still lands on
-     the right resting spot. */
-  --price-nudge: -1.5px;
-  transform: translateY(var(--price-nudge));
   font-family: var(--font-ui);
-  font-weight: 600;
   font-size: 13px;
-  letter-spacing: 0.03em;
-  color: var(--accent-deep);
-  font-variant-numeric: lining-nums tabular-nums;
-  /* the span is keyed on purchase state in the JSX, so swapping between the
-     price and "Purchased ..." remounts it and replays this entrance */
-  animation: price-swap 320ms cubic-bezier(.33, 1, .68, 1);
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: left;
 }
-@keyframes price-swap {
-  from { opacity: 0; transform: translateY(calc(var(--price-nudge) + 4.5px)); }
-  to   { opacity: 1; transform: translateY(var(--price-nudge)); }
-}
+.reg-foot svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--accent); }
 
 /* ---------------- Responsive ---------------- */
 @media (max-width: 1200px) {
-  /* Stacked: the featured gift keeps its natural height on top, and the picker
-     list sizes to its rows — the list goes static (it's absolute on desktop)
-     so the well hugs its content instead of stretching into a huge empty
-     panel on tall screens (.registry-inner's safe-center soaks up the spare
-     height). When space runs short the well shrinks and becomes the scroll
-     container, so the page itself still doesn't scroll on phones. */
-  .reg-showcase { flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 16px; max-height: none; }
-  .reg-feature { flex: none; width: 100%; }
-  .reg-list-wrap { flex: 0 1 auto; width: 100%; min-height: 140px; overflow-y: auto; }
-  .reg-list-wrap::-webkit-scrollbar { width: 6px; }
-  .reg-list { position: static; justify-content: flex-start; }
-  /* taller than before: the footer band now also holds the claim row, so the
-     extra height keeps a similar amount of photo visible above it */
-  .reg-stage-photo { flex: none; height: 268px; min-height: 0; max-height: none; }
-  .reg-stage-foot { padding: 10px 14px; }
-  .reg-feature-title { font-size: 24px; }
-  .reg-buy { padding: 8px 14px; font-size: 9.5px; }
-  .reg-price { font-size: 11px; padding: 4px 10px; }
-  .reg-flag { font-size: 11px; padding: 4px 10px; top: 12px; left: 12px; }
-  /* purchase ribbon: slimmer on phones */
-  .reg-ribbon-face { font-size: 11.5px; padding: 10px 12px; gap: 7px; }
-  .reg-ribbon-face svg { width: 13px; height: 13px; }
-  /* tighter row metrics so longer names ("Honeymoon Fund") keep whole words */
   .scene.registry { padding-left: 18px; padding-right: 18px; }
-  .reg-row { padding: 12px 12px; gap: 10px; }
-  /* narrow rows wrap names onto two lines — box-center the price against the
-     whole name block (baseline alignment pins it to the FIRST line) and drop
-     the baseline-era optical nudge */
-  .reg-row-text { gap: 10px; align-items: center; }
-  .reg-row-price { --price-nudge: 0px; }
-  .reg-row-icon { width: 38px; height: 38px; }
-  .reg-row-icon svg { width: 19px; height: 19px; }
-  .reg-row-name { font-size: 17px; }
-  .reg-row-price { font-size: 11px; }
+  .registry-inner { gap: 24px; }
+  .reg-cards { gap: 18px; }
+  .reg-card-art { height: 190px; }
+  .reg-card-body { padding: 20px 22px 22px; }
+  .reg-card-name { font-size: 26px; }
   /* "Gifts & Good Wishes" always on ONE line: scale with the viewport
      (~9.5vw keeps ~7% spare at any phone width) instead of wrapping. */
   .registry-head .page-title {
@@ -509,17 +279,39 @@
   }
 }
 
-/* Tall skinny screens have vertical room to spare — scale the stacked view
-   up so it doesn't read miniature (mirrors the bigger desktop sizing). */
-@media (max-width: 1200px) and (min-height: 1000px) {
-  .reg-stage-photo { height: 364px; }
-  .reg-feature-title { font-size: 30px; }
-  .reg-stage-foot { padding: 14px 18px; }
-  .reg-buy { padding: 10px 18px; font-size: 10.5px; }
-  .reg-list { gap: 12px; }
-  .reg-row { padding: 16px 16px; gap: 14px; }
-  .reg-row-icon { width: 48px; height: 48px; }
-  .reg-row-icon svg { width: 24px; height: 24px; }
-  .reg-row-name { font-size: 21px; }
-  .reg-row-price { font-size: 13px; }
+/* Phones: a stack of full-size cards would push the second registry well
+   below the fold, so each card turns sideways: the art becomes a thumbnail
+   strip on the left and the details sit beside it. Two or three registries
+   then fit on one screen. */
+@media (max-width: 640px) {
+  .reg-cards { gap: 14px; }
+  /* one card per row, full width (a sideways card can use more than 400px) */
+  .reg-card { flex-basis: 100%; max-width: 520px; flex-direction: row; border-radius: 18px; }
+  .reg-card-art {
+    flex: 0 0 104px;
+    height: auto;   /* the details column sets the height */
+    min-height: 150px;
+    /* over the border on the top, bottom and left (see above) */
+    margin: -1px 0 -1px -1px;
+    border-radius: 18px 0 0 18px;
+  }
+  .reg-card-art-icon { width: 40px; height: 40px; }
+  .reg-card-body { min-width: 0; gap: 3px; padding: 16px 18px 18px; }
+  .reg-card-label { font-size: 9.5px; letter-spacing: 0.26em; gap: 6px; }
+  .reg-card-name { font-size: 22px; }
+  .reg-card-note { margin-top: 3px; font-size: 12.5px; line-height: 1.5; }
+  .reg-card-foot { padding-top: 12px; }
+  .reg-card-cta { padding: 8px 14px; font-size: 9.5px; }
+  .reg-card-cta svg { width: 13px; height: 13px; }
+  .reg-foot { font-size: 12px; }
+}
+
+/* The narrowest phones (320-380px): a slimmer thumbnail hands the details
+   column the width the button needs to stay on one line. */
+@media (max-width: 380px) {
+  .reg-card-art { flex-basis: 76px; }
+  .reg-card-art-icon { width: 32px; height: 32px; }
+  .reg-card-body { padding: 14px 14px 16px; }
+  .reg-card-name { font-size: 20px; }
+  .reg-card-cta { padding: 8px 12px; letter-spacing: 0.12em; }
 }

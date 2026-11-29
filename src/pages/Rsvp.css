@@ -518,13 +518,15 @@
 @media (max-width: 1200px) {
   /* Use `.scene.rsvp` (0,2,0) so this beats the base `.scene.rsvp` padding —
      a plain `.rsvp` (0,1,0) loses and the desktop 32px padding sticks. */
-  /* Anchored to the top instead of `safe center`. Centred, the page flipped
-     between centring a short declined card and top-aligning a tall accepting
-     one, so paging between guests (or opening the meal section) moved the
-     title and card with it - a 211px jump in one frame on a phone, where the
-     lite tier snaps the viewport height rather than easing it. Pinned to the
-     top, a card changing height only moves what is below it. */
-  .scene.rsvp { padding: var(--content-top) 16px 0; justify-content: flex-start; }
+  /* Vertically centred with the same grow-spacer pattern as the other scenes
+     (see .scene.faq) rather than `safe center`, which older iOS Safari drops —
+     falling back to the inherited unsafe centre that clips a tall accepting
+     card above the scroll origin. When the card fits, the spacers split the
+     slack; once it overflows they collapse to navbar clearance on top and
+     --scene-bottom below, and the scene scrolls from the top. */
+  .scene.rsvp { padding: 0 16px; justify-content: flex-start; }
+  .scene.rsvp::before { content: ''; flex: 1 1 0; min-height: var(--content-top); }
+  .scene.rsvp::after { flex: 1 1 0; min-height: var(--scene-bottom); }
   /* (the arrows move INSIDE the card head on mobile — see the end-of-file
      block. A `.rsvp-nav { display:none }` here is dead anyway: the later base
      `.rsvp-nav { display:grid }` outranks it at equal specificity.) */
@@ -540,7 +542,7 @@
 @media (max-width: 520px) {
   /* `.scene.rsvp` (0,2,0) to beat the base padding; drop the both-edges
      scrollbar gutter that needlessly narrows the card on phones. */
-  .scene.rsvp { padding: var(--content-top) 12px 0; scrollbar-gutter: auto; }
+  .scene.rsvp { padding: 0 12px; scrollbar-gutter: auto; }
   .rsvp-card { padding: 24px 18px; gap: 18px; border-radius: 18px; }
   .rsvp-name { font-size: clamp(28px, 9%, 34px); }
   /* (toggle is stacked in a later @media block — see below — so it lands after

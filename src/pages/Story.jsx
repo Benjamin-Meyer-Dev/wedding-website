@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Camera, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Camera, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import './Story.css'
 
 // Milestone photos live in src/assets, named after the milestone. Keyed by
@@ -33,7 +33,7 @@ const photoSrcSet = (name, fullW) => {
 }
 
 // Pixel size of each milestone photo, so its box is reserved before the file
-// arrives. Without it every lazy photo landed at 0px tall and pushed the page
+// arrives. Without it every photo landed at 0px tall and pushed the page
 // down as it loaded (the column grows by thousands of px on a cold load), each
 // time re-running the Favourites measure. A photo missing from this table
 // still works - it just lays out the old way, once it has loaded.
@@ -72,11 +72,19 @@ const STORY = [
 // drop in as many photos as you like, in any mix of shapes, and the spill
 // arranges them on its own. Sorted by filename (numerically, so 2.jpg lands
 // before 10.jpg) to give the composition a stable order between builds.
-const GALLERY = Object.entries(
+const GALLERY_FILES = Object.entries(
   import.meta.glob('../assets/gallery/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' })
-)
-  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
-  .map(([, url]) => url)
+).sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+const GALLERY = GALLERY_FILES.map(([, url]) => url)
+
+// Each photo's [width, height], read from the file at build time by the
+// image-size plugin in vite.config.js. The spill's layout depends on every
+// photo's shape at once, so without these each lazy photo arriving would
+// reshuffle the whole spread; with them it is settled before any has loaded,
+// and every print's box is reserved too. null for a file it can't read, which
+// is then measured once it loads.
+const GALLERY_DIMS = import.meta.glob('../assets/gallery/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default', query: '?size' })
+const GALLERY_SIZES = GALLERY_FILES.map(([path]) => GALLERY_DIMS[path] ?? null)
 
 // Until the folder has anything in it, stand in a full wall of themed tiles, so
 // the section reads as the collage it will be rather than a sparse handful. The
@@ -87,6 +95,7 @@ const GALLERY = Object.entries(
 const PLACEHOLDER_COUNT = 40
 const PLACEHOLDER_RATIOS = [0.75, 1.33, 1, 0.67, 1.5, 0.56, 0.8, 1.78]
 const GALLERY_CELLS = GALLERY.length ? GALLERY : Array.from({ length: PLACEHOLDER_COUNT }, () => '')
+const GALLERY_CELL_SIZES = GALLERY.length ? GALLERY_SIZES : GALLERY_CELLS.map(() => null)
 
 /* ================================================================
    Favourites: a stack of prints that spills across the table
@@ -112,24 +121,17 @@ function seeded(seed) {
 
 // How big the stack is next to a spread print. It shrinks to 1 as the prints
 // travel, which reads as the view pulling back to take in the whole table.
+// The most it can be: `measure` takes less if the biggest print, scaled up,
+// would no longer fit on the table.
 const STACK_SCALE = 1.45
 
-// How much of the table the spread occupies, leaving a margin around it, and
-// how much of its own cell a print is allowed to fill. FILL below 1 is what
-// guarantees the collage never overlaps: every print is sized so that its
-// rotated bounding box fits inside its cell, the leftover is what the jitter is
-// allowed to spend, and the cells themselves never touch.
+// How much of the table the pile may cover, leaving a margin around it.
 const SPREAD_X = 99
 const SPREAD_Y = 99
-const SPREAD_X0 = (100 - SPREAD_X) / 2
-const SPREAD_Y0 = (100 - SPREAD_Y) / 2
-const FILL = 0.95
-const GUTTER = 3 // px held clear between cells, on top of what FILL leaves
 
-// Tilt costs size: a rotated rectangle needs a bigger box than an upright one,
-// so every degree here makes the prints that have to fit inside a cell smaller.
-// 13 is about as far as it goes before the photos start paying for it.
-const MAX_TILT = 13
+// How far the prints lie askew once they've landed. Feature prints take a
+// little over half of it (see compose).
+const MAX_TILT = 18
 
 // How tall a print `w` wide stands. The photo scales with the print; the white
 // mount around it is the same few pixels whatever size it's printed at, so the
@@ -139,43 +141,247 @@ function slotHeight(w, ratio, pad) {
   return (w - pad) / ratio + pad
 }
 
-// The widest a print of this shape can be at this tilt and still fit the cell.
-// A print `w` wide is `w / ratio + k` tall (slotHeight, rearranged), and tilted
-// it needs a box of (w·cos + h·sin) by (w·sin + h·cos); both sides are linear
-// in `w`, so solve each against the cell and take the tighter constraint.
-function fitWidth(ratio, pad, rot, cellW, cellH) {
-  const rad = (Math.abs(rot) * Math.PI) / 180
-  const cos = Math.cos(rad)
-  const sin = Math.sin(rad)
-  const k = pad * (1 - 1 / ratio)
-  return Math.max(24, Math.min(
-    (cellW * FILL - k * sin) / (cos + sin / ratio),
-    (cellH * FILL - k * cos) / (sin + cos / ratio),
-  ))
+// How much of the table each print is given, relative to the rest. Most get an
+// ordinary share give or take a quarter, so even they aren't all one size, and
+// one in every FEATURE_EVERY is a feature print given two to three times the
+// room. Which print in each run is seeded: the features fall at uneven
+// intervals but never back to back, and they're the same prints every visit.
+const FEATURE_EVERY = 4
+function weigh(count) {
+  return Array.from({ length: count }, (_, i) => {
+    const run = Math.floor(i / FEATURE_EVERY)
+    const pick = run * FEATURE_EVERY + Math.floor(seeded(run * 7349 + 3)() * (FEATURE_EVERY - 1))
+    const r = seeded(i * 92821 + 17)
+    return i === pick ? 2.2 + r() * 0.8 : 0.75 + r() * 0.5
+  })
 }
+const isFeature = (weight) => weight > 2
 
-// The grid that makes the photos biggest, found by trying every column count
-// and keeping the one with the most printed area. Squarest cells is the obvious
-// guess and it is usually close, but not always right: the count has to divide
-// the set into whole rows, and whatever the last row leaves empty is wasted.
-// Measuring the real total beats guessing, and it costs one pass over a few
-// hundred combinations on resize only.
-function bestGrid(ratios, tilts, pad, tw, th) {
-  const count = ratios.length
-  let best = { cols: Math.max(1, Math.round(Math.sqrt(count))), rows: count, area: -1 }
-  for (let cols = 1; cols <= count; cols++) {
-    const rows = Math.ceil(count / cols)
-    const cellW = tw / cols - GUTTER
-    const cellH = th / rows - GUTTER
-    if (cellW <= 0 || cellH <= 0) continue
-    let area = 0
-    for (let i = 0; i < count; i++) {
-      const w = fitWidth(ratios[i], pad, tilts[i], cellW, cellH)
-      area += w * slotHeight(w, ratios[i], pad)
+// The print on top of the stack is the one everyone sees first, so it gets the
+// biggest share of all - above even the largest feature (3) - rather than
+// whatever `weigh` dealt it, which could be one of the smallest, sitting on a
+// feature print that showed round all its edges. Its size in the stack follows
+// from its size in the spread, so this makes it the biggest print in both.
+const TOP_WEIGHT = 4.5
+
+// How much of the table the prints would cover laid edge to edge. The heap
+// settles into a rounded shape that leaves the table's corners bare, so even a
+// share under 1 has the prints crowding into each other - enough to read as a
+// pile while their edges and corners do the overlapping, not their faces. At 1
+// the middle was so packed that a few prints were buried down to half.
+const COVER = 0.9
+// How far one print may slide over another, as a share of the smaller one's
+// size - so a big print can't swallow a small one, and no single neighbour
+// hides more than this of anything. More is allowed in the middle of the pile
+// than out at its edge, which is what makes the middle read as the heap and
+// the outside as the prints that skidded off it.
+const OVERLAP_MID = 0.14
+const OVERLAP_EDGE = 0.05
+// The settle: how many passes it takes, and how hard each one draws the prints
+// back in toward the middle.
+const SETTLE_STEPS = 160
+const GRAVITY = 0.025
+// How far past its bounding box's edges a print's settling ellipse reaches.
+const ELLIPSE_REACH = 1.12
+// The settle keeps any two prints from overlapping too far, but a print can
+// still be buried by three or four neighbours each taking their allowance from
+// a different side. So, last of all: a print showing less than VISIBLE_MIN of
+// its face nudges the prints lying on top of it away, for up to UNCOVER_STEPS
+// passes. Checked on a VISIBLE_GRID x VISIBLE_GRID grid of points over the
+// print.
+const VISIBLE_MIN = 0.8
+const UNCOVER_STEPS = 60
+const VISIBLE_GRID = 7
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+
+// Where every print comes to rest, as offsets from the middle of a tw x th
+// table, and how wide it is. Each print's area follows its weight, scaled so
+// the prints add up to COVER of the table. Then they settle: every pass pulls
+// them all a little toward the middle and pushes apart any two that overlap by
+// more than they're allowed to, the lighter print giving way more. A fixed
+// number of passes from a seeded start, so it comes out the same every time.
+// `order` is each print's turn to leave the stack, which is also how high it
+// lies in the pile (lower turn, higher up) - the uncover pass needs to know
+// which print is on top.
+//
+// While settling, a print counts as the ellipse inside its tilted bounding box.
+// That's what lets corners cross where the middles of the edges may not, which
+// is how real prints overlap in a pile - and as circles, the prints settle
+// into a heap where boxes would stack back up into rows.
+function heap(ratios, weights, tilts, order, pad, tw, th) {
+  const n = ratios.length
+  if (!n) return []
+  const hw = tw / 2
+  const hh = th / 2
+  const unit = (COVER * tw * th) / weights.reduce((a, b) => a + b, 0)
+  const prints = ratios.map((ratio, i) => {
+    const rad = (Math.abs(tilts[i]) * Math.PI) / 180
+    const cos = Math.cos(rad)
+    const sin = Math.sin(rad)
+    // Half the tilted bounding box of a print `w` wide.
+    const box = (w) => {
+      const h = slotHeight(w, ratio, pad)
+      return [(w * cos + h * sin) / 2, (w * sin + h * cos) / 2]
     }
-    if (area > best.area) best = { cols, rows, area }
+    let w = Math.sqrt(unit * weights[i] * ratio)
+    let [bx, by] = box(w)
+    // Never bigger than the table itself - only a gallery of one or two
+    // photos gets anywhere near that.
+    const shrink = Math.min(1, (hw * 0.9) / bx, (hh * 0.9) / by)
+    if (shrink < 1) {
+      w *= shrink
+      ;[bx, by] = box(w)
+    }
+    // The ellipse is drawn a little outside the box's edges, toward its
+    // corners: a tilted print's corner reaches well past the inscribed one, and
+    // it's the corners that bury the print underneath.
+    const ex = bx * ELLIPSE_REACH
+    const ey = by * ELLIPSE_REACH
+    return { w, bx, by, ex, ey, reach: Math.max(ex, ey), mass: bx * by }
+  })
+
+  // The start: an even scatter over the table - a sunflower spiral, squashed to
+  // the table's shape - with the prints dealt onto it in a seeded order.
+  const r = seeded(n * 104729 + 7)
+  const deal = Array.from({ length: n }, (_, i) => i)
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1))
+    ;[deal[i], deal[j]] = [deal[j], deal[i]]
   }
-  return best
+  const turn = r() * Math.PI * 2
+  const x = new Array(n)
+  const y = new Array(n)
+  for (let k = 0; k < n; k++) {
+    const i = deal[k]
+    const reach = Math.sqrt((k + 0.5) / n)
+    x[i] = Math.cos(turn + k * GOLDEN_ANGLE) * reach * (hw - prints[i].bx)
+    y[i] = Math.sin(turn + k * GOLDEN_ANGLE) * reach * (hh - prints[i].by)
+  }
+
+  // The pull toward the middle is weaker across the table's long side, so the
+  // heap spreads into the table's own shape - wide on a monitor, tall on a
+  // phone - instead of balling up into a circle in the middle of it.
+  const short = Math.min(hw, hh)
+  const gx = GRAVITY * (short / hw) ** 2
+  const gy = GRAVITY * (short / hh) ** 2
+  for (let step = 0; step < SETTLE_STEPS; step++) {
+    for (let i = 0; i < n; i++) {
+      x[i] -= x[i] * gx
+      y[i] -= y[i] * gy
+    }
+    for (let i = 0; i < n; i++) {
+      const a = prints[i]
+      for (let j = i + 1; j < n; j++) {
+        const b = prints[j]
+        const dx = x[j] - x[i]
+        const dy = y[j] - y[i]
+        // Most pairs are nowhere near each other: out of reach of even their
+        // ellipses' long axes, they can't need parting. (sqrt rather than
+        // Math.hypot throughout - this loop runs some seventy thousand times,
+        // and hypot is several times slower.)
+        const d2 = dx * dx + dy * dy
+        if (d2 >= (a.reach + b.reach) ** 2) continue
+        const d = Math.sqrt(d2)
+        // Two prints dead on top of each other get parted sideways.
+        const ux = d > 1e-6 ? dx / d : 1
+        const uy = d > 1e-6 ? dy / d : 0
+        // Each ellipse's radius along the line between the two centres.
+        const ra = (a.ex * a.ey) / Math.sqrt((a.ey * ux) ** 2 + (a.ex * uy) ** 2)
+        const rb = (b.ex * b.ey) / Math.sqrt((b.ey * ux) ** 2 + (b.ex * uy) ** 2)
+        const mx = (x[i] + x[j]) / 2 / hw
+        const my = (y[i] + y[j]) / 2 / hh
+        const out = Math.min(1, Math.sqrt(mx * mx + my * my))
+        const allow = (OVERLAP_MID + (OVERLAP_EDGE - OVERLAP_MID) * out) * 2 * Math.min(ra, rb)
+        const push = ra + rb - allow - d
+        if (push <= 0) continue
+        const give = b.mass / (a.mass + b.mass)
+        x[i] -= ux * push * give
+        y[i] -= uy * push * give
+        x[j] += ux * push * (1 - give)
+        y[j] += uy * push * (1 - give)
+      }
+    }
+    keepOnTable()
+  }
+
+  // The uncover pass, against each print's true outline this time: its
+  // rectangle, turned by its tilt.
+  const outline = prints.map((p, i) => {
+    const rad = (tilts[i] * Math.PI) / 180
+    return { hw: p.w / 2, hh: slotHeight(p.w, ratios[i], pad) / 2, cos: Math.cos(rad), sin: Math.sin(rad) }
+  })
+  const covers = (j, px, py) => {
+    const o = outline[j]
+    const dx = px - x[j]
+    const dy = py - y[j]
+    return Math.abs(dx * o.cos + dy * o.sin) <= o.hw && Math.abs(dy * o.cos - dx * o.sin) <= o.hh
+  }
+  // Half of each print's diagonal: two prints further apart than the sum of
+  // theirs can't touch, which rules out most pairs before any sampling.
+  const span = outline.map((o) => Math.hypot(o.hw, o.hh))
+  const samples = VISIBLE_GRID * VISIBLE_GRID
+  const hits = new Array(n)
+  const above = []
+  for (let step = 0; step < UNCOVER_STEPS; step++) {
+    let buried = false
+    for (let i = 0; i < n; i++) {
+      const o = outline[i]
+      above.length = 0
+      for (let j = 0; j < n; j++) {
+        if (order[j] < order[i] && (x[j] - x[i]) ** 2 + (y[j] - y[i]) ** 2 < (span[i] + span[j]) ** 2) above.push(j)
+      }
+      if (!above.length) continue
+      hits.fill(0)
+      let seen = 0
+      for (let u = 0; u < VISIBLE_GRID; u++) {
+        for (let v = 0; v < VISIBLE_GRID; v++) {
+          const lx = ((u + 0.5) / VISIBLE_GRID - 0.5) * 2 * o.hw
+          const ly = ((v + 0.5) / VISIBLE_GRID - 0.5) * 2 * o.hh
+          const px = x[i] + lx * o.cos - ly * o.sin
+          const py = y[i] + lx * o.sin + ly * o.cos
+          let hidden = false
+          for (const j of above) {
+            if (covers(j, px, py)) {
+              hits[j]++
+              hidden = true
+            }
+          }
+          if (!hidden) seen++
+        }
+      }
+      const short = VISIBLE_MIN - seen / samples
+      if (short <= 0) continue
+      buried = true
+      // Each print on top moves off in proportion to how much it's hiding,
+      // and the buried one edges the other way.
+      for (let j = 0; j < n; j++) {
+        if (!hits[j]) continue
+        const dx = x[j] - x[i]
+        const dy = y[j] - y[i]
+        const d = Math.hypot(dx, dy)
+        const ux = d > 1e-6 ? dx / d : 1
+        const uy = d > 1e-6 ? dy / d : 0
+        const nudge = 2.5 * short * Math.min(o.hw, o.hh) * (hits[j] / samples)
+        x[j] += ux * nudge
+        y[j] += uy * nudge
+        x[i] -= ux * nudge * 0.5
+        y[i] -= uy * nudge * 0.5
+      }
+    }
+    keepOnTable()
+    if (!buried) break
+  }
+  return prints.map((p, i) => ({ x: x[i], y: y[i], w: p.w }))
+
+  // Nothing slides off the edge of the table.
+  function keepOnTable() {
+    for (let i = 0; i < n; i++) {
+      const lx = hw - prints[i].bx
+      const ly = hh - prints[i].by
+      x[i] = Math.max(-lx, Math.min(lx, x[i]))
+      y[i] = Math.max(-ly, Math.min(ly, y[i]))
+    }
+  }
 }
 
 // The order the prints leave the stack in. A seeded Fisher-Yates shuffle, so
@@ -197,31 +403,37 @@ function shuffledQueue(count) {
 }
 
 // The fixed, seeded part of each print's composition: where it sits in the
-// stack, how far it ends up tilted, which corner of its cell it leans towards,
-// and when its turn comes. Sizes and the actual nudge are settled in `measure`,
-// which is the only place that knows how big a cell is and what shape the photo
-// turned out to be.
+// stack, how big a share of the table it gets, how far it ends up tilted, and
+// when its turn comes. Sizes and landing spots are settled in `measure`, which
+// is the only place that knows how big the table is and what shape each photo
+// is.
 function compose(count, queue) {
+  const weights = weigh(count).map((w, i) => (queue[i] === 0 ? TOP_WEIGHT : w))
   return Array.from({ length: count }, (_, i) => {
     const r = seeded(i * 48271 + 101)
     return {
       // The stack: near-centred, with just enough scatter that it reads as a
       // pile of separate prints and not one thick card.
       from: { x: 50 + (r() - 0.5) * 3, y: 50 + (r() - 0.5) * 2.4, rot: (r() - 0.5) * 10 },
-      rot: (r() - 0.5) * 2 * MAX_TILT,
-      lean: { x: (r() - 0.5) * 2, y: (r() - 0.5) * 2 },
+      // Feature prints lie straighter: a big print at a steep angle looks
+      // dropped rather than laid down.
+      rot: (r() - 0.5) * 2 * MAX_TILT * (isFeature(weights[i]) ? 0.6 : 1),
       order: count > 1 ? queue[i] / (count - 1) : 0,
+      weight: weights[i],
     }
   })
 }
 
-function Favourites({ photos }) {
+function Favourites({ photos, sizes }) {
   const stageRef = useRef(null)
   const pinRef = useRef(null)
   const tableRef = useRef(null)
   const cueRef = useRef(null)
   const slots = useRef([])
   const places = useRef([])
+  // The stack's scale at the start of the spill - STACK_SCALE, or less where
+  // that would leave the biggest print hanging off the table (`measure`).
+  const stackScale = useRef(STACK_SCALE)
   const [open, setOpen] = useState(-1)
 
   // Shared by the render and the spill: a print that leaves the stack early
@@ -246,6 +458,16 @@ function Favourites({ photos }) {
       // order.
       const local = Math.min(1, Math.max(0, (p - place.order * 0.34) / 0.6))
       const e = 1 - (1 - local) ** 3 // ease-out only - it settles, never overshoots
+      // Hover only lifts a print once it has landed in the spread (Story.css).
+      // Without the gate, a cursor left resting over a spread print kept its
+      // hover z-index as scrolling back up carried it home, and it rejoined
+      // the stack on top of the pile instead of in its place. Checked before
+      // the skip below, which can stop a hair short of e = 1.
+      const landed = local >= 1
+      if (landed !== place.landed) {
+        place.landed = landed
+        el.toggleAttribute('data-landed', landed)
+      }
       // Most prints are stationary at either end of their stagger. Do not keep
       // sending the same transform back through style/compositing as another
       // print moves.
@@ -257,7 +479,7 @@ function Favourites({ photos }) {
       el.style.transform =
         `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) translate(-50%, -50%)` +
         ` rotate(${(from.rot + (to.rot - from.rot) * e).toFixed(3)}deg)` +
-        ` scale(${(STACK_SCALE + (1 - STACK_SCALE) * e).toFixed(4)})`
+        ` scale(${(stackScale.current + (1 - stackScale.current) * e).toFixed(4)})`
     }
   }, [])
 
@@ -282,6 +504,9 @@ function Favourites({ photos }) {
     // What measure() last pushed the pin down by (--fav-pin-offset), so the
     // navbar clearance underneath it can be read back out of the pin's `top`.
     let pinOffset = 0
+    // The last settled pile, and what it was settled for.
+    let settled = []
+    let settledFor = ''
 
     // Scroll frames must contain no layout reads: reading client rects and then
     // writing forty positions forced a synchronous layout on every frame. The
@@ -330,65 +555,64 @@ function Favourites({ photos }) {
       // written straight back into its next run, and because offsetWidth and
       // offsetHeight are whole pixels that loop never settled: it flipped
       // between two roundings for ever, and forty prints sat there buzzing.
-      // A photo that hasn't loaded yet has no proportions to give and stands in
-      // as a square until its `load` re-runs this.
+      // A photo's shape comes from its build-time size (GALLERY_SIZES) until it
+      // has loaded, then from the decoded image - which is the same thing,
+      // except for a camera JPEG the browser rotates by its EXIF orientation.
+      // A photo with neither stands in as a square until its `load` re-runs
+      // this.
       const ratios = places.current.map((_, i) => {
         const img = slots.current[i]?.querySelector('img')
         if (!img) return PLACEHOLDER_RATIOS[i % PLACEHOLDER_RATIOS.length]
-        return img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1
+        if (img.naturalWidth && img.naturalHeight) return img.naturalWidth / img.naturalHeight
+        return sizes[i] ? sizes[i][0] / sizes[i][1] : 1
       })
       // The white mount, taken from the stylesheet rather than repeated here.
       const mount = slots.current.find(Boolean)?.firstElementChild
       const pad = mount ? 2 * parseFloat(getComputedStyle(mount).paddingLeft) : 0
 
-      const spreadW = (tw * SPREAD_X) / 100
-      const spreadH = (th * SPREAD_Y) / 100
-      const { cols, rows } = bestGrid(ratios, places.current.map((q) => q.rot), pad, spreadW, spreadH)
-      // A cell the print must fit inside, less a gutter. Widths come out
-      // fractional and the browser rounds them, which was enough on its own to
-      // put a stray pixel of one print over its neighbour.
-      const cellW = spreadW / cols - GUTTER
-      const cellH = spreadH / rows - GUTTER
+      // The pile depends only on the table's size and the photos' shapes, and
+      // this runs again for plenty of other reasons - every photo arriving,
+      // the timeline above growing - so it's only re-settled when one of those
+      // has actually changed.
+      const settleFor = `${tw}x${th}/${pad}/${ratios.join(',')}`
+      if (settleFor !== settledFor) {
+        settledFor = settleFor
+        settled = heap(
+          ratios,
+          places.current.map((q) => q.weight),
+          places.current.map((q) => q.rot),
+          places.current.map((q) => q.order),
+          pad, (tw * SPREAD_X) / 100, (th * SPREAD_Y) / 100,
+        )
+      }
+      const rest = settled
+
+      // Scaled up for the stack, the biggest print must still fit on the table.
+      let widest = 0
+      let tallest = 0
+      rest.forEach((spot, i) => {
+        widest = Math.max(widest, spot.w)
+        tallest = Math.max(tallest, slotHeight(spot.w, ratios[i], pad))
+      })
+      stackScale.current = Math.max(1, Math.min(STACK_SCALE, (tw * 0.85) / widest, (th * 0.85) / tallest))
 
       const count = places.current.length
       for (let i = 0; i < count; i++) {
         const el = slots.current[i]
         const place = places.current[i]
-        if (!el || !place) continue
-        // The last row is rarely full - 40 prints over 6 columns leaves 4 - and
-        // a short row left where it fell hung off the left of the spread. Half
-        // of what it's missing, in cells, centres it under the rows above.
-        const row = Math.floor(i / cols)
-        const inRow = Math.min(cols, count - row * cols)
-        const indent = (cols - inRow) / 2
-        const rad = (Math.abs(place.rot) * Math.PI) / 180
-        const cos = Math.cos(rad)
-        const sin = Math.sin(rad)
-        const w = fitWidth(ratios[i], pad, place.rot, cellW, cellH)
-        el.style.width = `${w}px`
-
-        // Whatever room the fitted print leaves in its cell is the jitter's to
-        // spend - 80% of it, so a gap always survives. Nothing can reach a
-        // neighbouring cell, which is what keeps the spread free of overlap.
-        const h = slotHeight(w, ratios[i], pad)
-        const slackX = Math.max(0, cellW - (w * cos + h * sin)) * 0.5 * 0.8
-        const slackY = Math.max(0, cellH - (w * sin + h * cos)) * 0.5 * 0.8
-        place.to = {
-          x: SPREAD_X0 + (((i % cols) + indent + 0.5) / cols) * SPREAD_X + ((place.lean.x * slackX) / tw) * 100,
-          y: SPREAD_Y0 + ((row + 0.5) / rows) * SPREAD_Y + ((place.lean.y * slackY) / th) * 100,
-          rot: place.rot,
-        }
-        // left/top stay fixed at the table centre. Converting both endpoints to
-        // pixels lets scroll frames change transform only, so the movement can
-        // remain on the compositor instead of relaying out all forty prints.
+        const spot = rest[i]
+        if (!el || !place || !spot) continue
+        el.style.width = `${spot.w}px`
+        place.to = { rot: place.rot }
+        // left/top stay fixed at the table centre, so both endpoints are kept
+        // as pixel offsets from it. Scroll frames then change transform only,
+        // and the movement stays on the compositor instead of relaying out all
+        // forty prints.
         place.fromPx = {
           x: ((place.from.x - 50) / 100) * tw,
           y: ((place.from.y - 50) / 100) * th,
         }
-        place.toPx = {
-          x: ((place.to.x - 50) / 100) * tw,
-          y: ((place.to.y - 50) / 100) * th,
-        }
+        place.toPx = { x: spot.x, y: spot.y }
         place.lastE = null
       }
 
@@ -467,7 +691,7 @@ function Favourites({ photos }) {
       }
       ro.disconnect()
     }
-  }, [photos.length, queue, paint])
+  }, [photos.length, sizes, queue, paint])
 
   // Freeze the page behind the lightbox. The scene keeps its scroll position -
   // `overflow: hidden` only stops the scrolling, and `scrollbar-gutter: stable`
@@ -507,7 +731,10 @@ function Favourites({ photos }) {
                   aria-label={`Open photo ${i + 1} of ${photos.length}`}
                 >
                   {src
-                    ? <img src={src} alt="" loading="lazy" draggable={false} />
+                    /* width/height only set the box's proportions before the
+                       file arrives - CSS sizes it - so the stack is a pile of
+                       prints from the first frame, not a pile of empty mounts. */
+                    ? <img src={src} width={sizes[i]?.[0]} height={sizes[i]?.[1]} alt="" loading="lazy" draggable={false} />
                     : (
                       /* The stand-in sits INSIDE the mount rather than replacing
                          it, so an empty wall previews the real one - white
@@ -541,22 +768,149 @@ function Favourites({ photos }) {
   )
 }
 
+// How far a finger has to travel sideways, in px, before a drag counts as a
+// swipe to the next photo rather than a tap to close. Short of it, the photo
+// springs back to the middle.
+const SWIPE_MIN = 40
+// How far a press can wander before it's a drag rather than a tap. Which way
+// it has gone by then decides it: sideways picks the photo up, anything else
+// is left alone.
+const DRAG_SLOP = 8
+
+// Where a photo is right now - its slide offset and opacity, mid-animation or
+// under a finger - so the next movement can start from exactly there.
+function photoAt(el) {
+  if (!el) return null
+  const style = getComputedStyle(el)
+  return { x: new DOMMatrixReadOnly(style.transform).m41, o: parseFloat(style.opacity) }
+}
+
 // Rendered through a portal rather than in place: `.main` and the scene both
 // clip their overflow, and `.story-inner`'s entrance animation makes it a
 // containing block for anything fixed inside it.
+//
+// There's no close button: a click anywhere that isn't an arrow closes it, the
+// same gesture that opened it. On touch screens the arrows are hidden
+// (Story.css) and a sideways swipe steps through the photos instead - the photo
+// follows the finger, and lets go either into the slide to the next one or
+// back to the middle.
+//
+// Stepping slides: the photo on show leaves one way while the next comes in
+// from the other, both starting from wherever they are at that moment. That's
+// what lets a slide pick up from a drag, and a quick second press turn the
+// first slide round mid-way instead of jumping.
 function Lightbox({ photos, index, onClose, onStep }) {
-  const closeRef = useRef(null)
+  const dialogRef = useRef(null)
+  // The photo on show - the one a drag moves.
+  const photoRef = useRef(null)
+  const drag = useRef(null)
+  const swiped = useRef(false)
+  // The slide under way: which photo is leaving, which way, and where each of
+  // the two starts from. Back to null the moment it lands - a photo at rest
+  // carries no animation, which is what leaves it free to be dragged.
+  const [slide, setSlide] = useState(null)
+
+  // Once, on open - not on every step, or tabbing to an arrow and pressing it
+  // would throw focus back to the dialog each time.
+  useEffect(() => { dialogRef.current?.focus() }, [])
+
+  const go = useCallback((d) => {
+    const count = photos.length
+    if (count < 2) return
+    const current = photoRef.current
+    const next = (index + d + count) % count
+    // The photo coming in may still be on screen, leaving from a step a moment
+    // ago in the other direction. If so it turns round from where it is rather
+    // than starting again from the edge.
+    const back = slide && slide.out === next
+      ? photoAt(dialogRef.current?.querySelector('.story-lb-photo--out'))
+      : null
+    const from = photoAt(current) ?? { x: 0, o: 1 }
+    // Let go of a dragged photo. Its slide-out starts from the same offset in
+    // this same frame, so it doesn't move.
+    if (current) {
+      current.style.transform = ''
+      delete current.dataset.drag
+    }
+    setSlide({ out: index, dir: d, from, back })
+    onStep(d)
+  }, [index, photos.length, slide, onStep])
 
   useEffect(() => {
-    closeRef.current?.focus()
     const onKey = (e) => {
       if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowLeft') onStep(-1)
-      else if (e.key === 'ArrowRight') onStep(1)
+      else if (e.key === 'ArrowLeft') go(-1)
+      else if (e.key === 'ArrowRight') go(1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, onStep])
+  }, [onClose, go])
+
+  // A drag that didn't make it to a swipe: back to the middle, eased by the
+  // transition in Story.css that data-drag was holding off.
+  const settle = () => {
+    drag.current = null
+    const el = photoRef.current
+    if (!el || el.dataset.drag == null) return
+    delete el.dataset.drag
+    el.style.transform = ''
+  }
+
+  const onPointerDown = (e) => {
+    // Reset here, not only in onClick: a touch that moved usually gets no
+    // click at all, which would leave the flag set to swallow the next tap.
+    swiped.current = false
+    // Drop any drag still held: a second finger means a pinch, not a swipe,
+    // and a mouse let go outside the window never sent its pointerup.
+    settle()
+    if (!e.isPrimary || e.button !== 0) return
+    drag.current = { x: e.clientX, y: e.clientY, sideways: null, base: 0 }
+  }
+  const onPointerMove = (e) => {
+    const d = drag.current
+    if (!d || !e.isPrimary) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (d.sideways == null) {
+      if (dx * dx + dy * dy < DRAG_SLOP * DRAG_SLOP) return
+      // It moved, so whatever happens next, it wasn't a tap to close.
+      swiped.current = true
+      d.sideways = Math.abs(dx) > Math.abs(dy)
+      if (!d.sideways) return
+      // Picked up mid-slide: the slide ends here, and the photo carries on
+      // from wherever it had got to.
+      const el = photoRef.current
+      if (!el) return
+      d.base = photoAt(el).x
+      el.dataset.drag = ''
+      if (slide) setSlide(null)
+    }
+    if (!d.sideways) return
+    const el = photoRef.current
+    if (el) el.style.transform = `translateX(${(d.base + dx).toFixed(1)}px)`
+  }
+  const onPointerUp = (e) => {
+    const d = drag.current
+    if (!d || !e.isPrimary) return
+    drag.current = null
+    if (!d.sideways) return
+    const dx = e.clientX - d.x
+    if (Math.abs(dx) >= SWIPE_MIN) go(dx < 0 ? 1 : -1)
+    else settle()
+  }
+  const onClick = () => {
+    if (swiped.current) { swiped.current = false; return }
+    onClose()
+  }
+  const arrow = (d) => (e) => { e.stopPropagation(); go(d) }
+
+  // The photo on show, plus the one leaving while a slide runs. Kept in index
+  // order so a photo that changes role keeps its place among the DOM nodes: a
+  // node React has to move gets its animation restarted, and can blank for a
+  // frame while it's put back.
+  const layers = [index]
+  if (slide && slide.out !== index) layers.push(slide.out)
+  layers.sort((a, b) => a - b)
 
   return createPortal(
     <div
@@ -564,19 +918,49 @@ function Lightbox({ photos, index, onClose, onStep }) {
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1} of ${photos.length}`}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+      tabIndex={-1}
+      ref={dialogRef}
+      onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={settle}
+      onPointerLeave={settle}
     >
-      <img src={photos[index]} alt="" draggable={false} />
-      <button type="button" className="story-lb-btn story-lb-prev" onClick={() => onStep(-1)} aria-label="Previous photo">
+      <button type="button" className="story-lb-btn" onClick={arrow(-1)} aria-label="Previous photo">
         <ChevronLeft aria-hidden="true" />
       </button>
-      <button type="button" className="story-lb-btn story-lb-next" onClick={() => onStep(1)} aria-label="Next photo">
+      <figure className="story-lb-frame">
+        <div className="story-lb-stage">
+          {layers.map((i) => {
+            const leaving = i !== index
+            const start = leaving ? slide.from : slide?.back
+            return (
+              <img
+                key={i}
+                ref={leaving ? undefined : photoRef}
+                className={`story-lb-photo${leaving ? ' story-lb-photo--out' : slide ? ' story-lb-photo--in' : ''}`}
+                src={photos[i]}
+                alt=""
+                aria-hidden={leaving || undefined}
+                draggable={false}
+                style={slide ? {
+                  '--dir': slide.dir,
+                  '--from': start ? `${start.x}px` : undefined,
+                  '--from-o': start ? start.o : undefined,
+                } : undefined}
+                // The incoming photo landing ends the slide. The outgoing one
+                // finishes at the same moment and goes with it.
+                onAnimationEnd={leaving ? undefined : (e) => { if (e.animationName === 'lb-in') setSlide(null) }}
+              />
+            )
+          })}
+        </div>
+        <figcaption className="story-lb-count">{index + 1} / {photos.length}</figcaption>
+      </figure>
+      <button type="button" className="story-lb-btn" onClick={arrow(1)} aria-label="Next photo">
         <ChevronRight aria-hidden="true" />
       </button>
-      <button type="button" className="story-lb-btn story-lb-close" onClick={onClose} ref={closeRef} aria-label="Close">
-        <X aria-hidden="true" />
-      </button>
-      <span className="story-lb-count">{index + 1} / {photos.length}</span>
     </div>,
     document.body
   )
@@ -601,13 +985,20 @@ export default function Story() {
               key={i}
             >
               <figure className={`story-photo${s.photo ? '' : ` story-photo--empty tone-${i % 3}`}`}>
+                {/* Deliberately not loading="lazy". This page scrolls inside
+                    `.scene.story`, not the window, so the browser only starts a
+                    lazy photo about a screen ahead - on a phone connection a
+                    reader scrolling at an ordinary pace reached most of them
+                    while they were still blank boxes (and Safari is stingier
+                    still with lazy images in a nested scroller). There are only
+                    ten, so they all start downloading on arrival instead, in
+                    page order, and are there by the time they're scrolled to. */}
                 {s.photo
                   ? <img
                       src={s.photo}
                       srcSet={photoSrcSet(s.title, PHOTO_SIZES[s.title]?.[0])}
                       sizes={PHOTO_DISPLAY_WIDTHS}
                       alt={s.title || s.date}
-                      loading="lazy"
                       decoding="async"
                       draggable={false}
                       className={PHOTO_SIZES[s.title] ? 'is-sized' : undefined}
@@ -625,7 +1016,7 @@ export default function Story() {
           ))}
         </div>
 
-        <Favourites photos={GALLERY_CELLS} />
+        <Favourites photos={GALLERY_CELLS} sizes={GALLERY_CELL_SIZES} />
       </div>
     </section>
   )

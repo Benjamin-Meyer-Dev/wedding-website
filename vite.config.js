@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -65,8 +66,48 @@ function preloadHero() {
     }
 }
 
+// The Story collage lays its prints out from their shapes, and a lazy photo has
+// no shape until it has downloaded - so every photo arriving reshuffled the
+// whole spread. `import size from './photo.jpg?size'` gives `[width, height]`
+// instead, read from the file's header at build time, so the layout is right
+// before a single photo has loaded. JPEG and PNG only; anything else exports
+// null and the page measures that photo once it loads. `pre`, because Vite's
+// own asset plugin would otherwise claim the .jpg first and export its URL.
+function imageSize() {
+    return {
+        name: 'image-size',
+        enforce: 'pre',
+        async load(id) {
+            const [file, query = ''] = id.split('?')
+            if (!query.split('&').includes('size')) return null
+            this.addWatchFile(file)
+            return `export default ${JSON.stringify(readImageSize(await readFile(file)))}`
+        },
+    }
+}
+
+function readImageSize(buf) {
+    // PNG: the IHDR chunk always comes first.
+    if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
+        return [buf.readUInt32BE(16), buf.readUInt32BE(20)]
+    }
+    // JPEG: walk the segments to the frame header (any SOF marker but the
+    // three that share its range: DHT, JPG and DAC).
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+        let i = 2
+        while (i + 9 < buf.length && buf[i] === 0xff) {
+            const marker = buf[i + 1]
+            if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+                return [buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)]
+            }
+            i += 2 + buf.readUInt16BE(i + 2)
+        }
+    }
+    return null
+}
+
 export default defineConfig({
-    plugins: [react(), preloadHero(), buildStamp()],
+    plugins: [imageSize(), react(), preloadHero(), buildStamp()],
     base: '/wedding-website/',
     define: {
         __BUILD_TIME__: JSON.stringify(BUILD_TIME),

@@ -1,36 +1,57 @@
 import { useEffect, useState } from 'react'
+import { MARK_FACES, loadFaces, preloadSiteFonts } from '../lib/Fonts.js'
 import './Loading.css'
 
-export default function LoadingScreen({ onExit, onDone }) {
-  const [phase, setPhase] = useState(0)
+// Longest the mark waits for its typeface before playing anyway (a slow or
+// blocked font CDN must not hold the site hostage).
+const FONT_WAIT_MS = 1000
+// How long the mark holds the screen, from the moment it starts to play,
+// before App mounts the page beneath it.
+const SHOW_MS = 2700
+// The fade-out, as set on .loading-screen.is-exiting in Loading.css. Only a
+// fallback for transitionend, which can be skipped (e.g. a hidden tab).
+const EXIT_MS = 600
+
+// The timeline is split with App, which owns the page beneath:
+//   1. play the mark once its fonts are in (`is-in`);
+//   2. after SHOW_MS, tell App (`onShown`). App mounts the page beneath, still
+//      held at frame zero, and waits until the GPU can draw it;
+//   3. App sets `exiting`: the mark fades away, and App starts the page's own
+//      entrance partway through, so the two don't play on top of each other;
+//   4. `onDone` once the fade has finished: App unmounts this.
+export default function LoadingScreen({ exiting, onShown, onDone }) {
+  const [entered, setEntered] = useState(false)
 
   useEffect(() => {
-    let f1 = 0
-    let f2 = 0
-    const t1 = setTimeout(() => setPhase(1), 80)
-    // Hold the settled mark a touch longer, then tell the app to mount the page
-    // beneath us, and begin the fade-out once that has painted. Mounting the
-    // page is the heaviest frame of the visit (100-200ms on a phone); started in
-    // the same frame as the fade, it froze the crossfade's first steps. Two
-    // frame callbacks put the fade after the mount's paint, while the loader is
-    // still fully opaque over it.
-    const t2 = setTimeout(() => {
-      onExit && onExit()
-      f1 = requestAnimationFrame(() => { f2 = requestAnimationFrame(() => setPhase(2)) })
-    }, 2800)
-    // Unmount only once the 900ms fade has finished (it starts ~2 frames after 2800).
-    const t3 = setTimeout(() => onDone && onDone(), 3760)
+    let cancelled = false
+    let t = 0
+    loadFaces(MARK_FACES, FONT_WAIT_MS).then(() => {
+      if (cancelled) return
+      setEntered(true)
+      preloadSiteFonts()
+      t = setTimeout(() => onShown && onShown(), SHOW_MS)
+    })
     return () => {
-      clearTimeout(t1)
-      clearTimeout(t2)
-      clearTimeout(t3)
-      cancelAnimationFrame(f1)
-      cancelAnimationFrame(f2)
+      cancelled = true
+      clearTimeout(t)
     }
-  }, [onExit, onDone])
+  }, [onShown])
+
+  useEffect(() => {
+    if (!exiting) return
+    const t = setTimeout(() => onDone && onDone(), EXIT_MS + 150)
+    return () => clearTimeout(t)
+  }, [exiting, onDone])
+
+  const handleTransitionEnd = (e) => {
+    if (exiting && e.target === e.currentTarget && e.propertyName === 'opacity') onDone && onDone()
+  }
 
   return (
-    <div className={`loading-screen phase-${phase}`}>
+    <div
+      className={`loading-screen${entered ? ' is-in' : ''}${exiting ? ' is-exiting' : ''}`}
+      onTransitionEnd={handleTransitionEnd}
+    >
       <div className="loading-mark">
         <p className="lm-tag">Save the Date</p>
         <h1 className="lm-names">

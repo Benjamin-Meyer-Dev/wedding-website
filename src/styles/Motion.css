@@ -26,6 +26,8 @@ html[data-motion='lite'] .bg-orb:nth-child(n + 4) { display: none; }
 html[data-motion='lite'] .loading-mark::before {
   filter: none;
   will-change: opacity;
+}
+html[data-motion='lite'] .loading-screen.is-in .loading-mark::before {
   animation: lm-aura 650ms cubic-bezier(.25, .9, .35, 1) 80ms forwards;
 }
 html[data-motion='lite'] .sched-aura {
@@ -66,6 +68,7 @@ html[data-motion='lite'] .story-inner,
 html[data-motion='lite'] .travel-inner,
 html[data-motion='lite'] .sched-hero,
 html[data-motion='lite'] .login-figure,
+html[data-motion='lite'] .home-figure,
 html[data-motion='lite'] .reg-stage-photo,
 html[data-motion='lite'] .reg-flag,
 html[data-motion='lite'] .reg-feature-title,
@@ -91,6 +94,13 @@ html[data-motion='lite'] .curtain--cover {
 html[data-motion='lite'] .curtain--reveal {
   animation: lite-curtain-reveal 420ms cubic-bezier(.4, 0, .2, 1) both;
 }
+/* Shut, this layer is a fully opaque full-screen gradient, so the browser
+   treats the scene beneath it as hidden and doesn't paint it. Then the first
+   draw of the new scene landed on the reveal's first frames, which is the very
+   thing the hold behind the curtain exists to avoid. A hair short of opaque,
+   it no longer hides what's beneath, and the scene is drawn during the hold
+   (see Scene.css). The 0.1% bleed-through is invisible. */
+html[data-motion='lite'] .curtain--swapped { opacity: .999; }
 @keyframes lite-curtain-cover { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lite-curtain-reveal { from { opacity: 1; } to { opacity: 0; } }
 

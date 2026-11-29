@@ -57,14 +57,13 @@ export default function Home() {
         <figure className="home-figure">
           <span className="home-figure-glow" aria-hidden="true" />
           {/* The frame clips; the img pans inside it via its own transform.
-              rev-fade (opacity only), NOT rev-pop: a transform-animating reveal
-              would override the .home-img pan/zoom transform. */}
+              No reveal class on the img: an animated transform would override
+              that pan/zoom, and the figure's own entrance carries it in. */}
           <span className="home-frame">
             <img
               src={heroPhoto}
               alt="Elizabeth and Benjamin"
-              className="home-img rev-fade"
-              style={{ '--rd': '70ms' }}
+              className="home-img"
               width="1068"
               height="1600"
               fetchpriority="high"

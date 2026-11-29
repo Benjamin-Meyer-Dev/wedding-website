@@ -60,6 +60,40 @@
 .rev-grow { opacity: 0; transform-origin: left center; animation: sb-grow 540ms cubic-bezier(.76, 0, .24, 1) both; animation-delay: var(--rd, 0ms); }
 .rev-fade { opacity: 0; animation: sb-fade 460ms ease both; animation-delay: var(--rd, 0ms); } /* opacity-only — safe with hover transforms */
 
+/* ---- Held scenes ----
+   App.jsx mounts each incoming scene while it is still out of sight (under the
+   shut curtain, or beneath the loading mark) and keeps `.is-held` on the shell
+   until the transition actually shows it.
+
+   While held, every animation is paused at its END: a delay far in the past
+   lands each entrance on its final frame, and pausing stops the clock at
+   zero. So the whole scene, every photo and line of type, is drawn behind the
+   curtain, and the GPU's expensive first draw of it (photo uploads, shader
+   compiles: see SceneReady.js) happens while nothing on screen is moving.
+   Holding the entrances on their FIRST frame instead looks equivalent, but
+   everything is at opacity 0 then, the browser skips drawing it, and the
+   whole first-draw cost lands on the reveal instead.
+
+   Releasing restores the real delays, and as the clock was stopped at zero
+   every entrance plays from its first frame, so the choreography is seen as
+   the curtain opens rather than finishing behind it. The background layers
+   and the curtain itself are never held. */
+.app.is-held > :not(.bg-orbs):not(.decor):not(.curtain),
+.app.is-held > :not(.bg-orbs):not(.decor):not(.curtain)::before,
+.app.is-held > :not(.bg-orbs):not(.decor):not(.curtain)::after,
+.app.is-held > :not(.bg-orbs):not(.decor):not(.curtain) *,
+.app.is-held > :not(.bg-orbs):not(.decor):not(.curtain) *::before,
+.app.is-held > :not(.bg-orbs):not(.decor):not(.curtain) *::after {
+  animation-play-state: paused !important;
+  animation-delay: -60s !important;
+}
+/* Under the loading screen nothing covers the held scene: the loader is
+   transparent. So it is drawn at 1% instead, which is invisible but, unlike
+   0, still drawn. */
+.app.is-veiled > :not(.bg-orbs):not(.decor):not(.curtain) {
+  opacity: .01 !important;
+}
+
 /* ---- Decoration: sprigs ---- */
 .decor { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .decor-sprig {

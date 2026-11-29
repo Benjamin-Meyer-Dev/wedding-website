@@ -11,9 +11,15 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/
 // (migration 0008) — written when they send OR decline, so the popup never
 // returns. There is deliberately no dismiss-without-answering: the two
 // buttons are the only exits, so every household is asked exactly once.
-export default function EmailLinkPrompt() {
+// `ready`: App's intro has finished and the first scene has built in. A
+// returning guest's reload mounts this beneath the loading screen, and opening
+// straight away dropped the card on top of the half-faded monogram while the
+// homepage was still building in.
+export default function EmailLinkPrompt({ ready = true }) {
   const { householdId, guests } = useHousehold()
   const names = joinNames(guests)
+  // the household hasn't been asked yet; opens once `ready`
+  const [due, setDue] = useState(false)
   const [open, setOpen] = useState(false)
   const [closing, setClosing] = useState(false)
   const [email, setEmail] = useState('')
@@ -58,13 +64,18 @@ export default function EmailLinkPrompt() {
       .maybeSingle()
       .then(({ data, error: qError }) => {
         if (cancelled || qError || !data || data.email_prompted_at) return
-        // open immediately: the popup (z 60) mounts UNDER the sign-in curtain
-        // (z 70), so it's already in place the moment the curtain reveals —
-        // the guest sees it before they can click anything else
-        setOpen(true)
+        setDue(true)
       })
     return () => { cancelled = true }
   }, [householdId])
+
+  // After a sign-in the intro is long over, so this opens immediately: the
+  // popup (z 60) mounts UNDER the sign-in curtain (z 70) and is already in
+  // place the moment the curtain reveals, before the guest can click anything
+  // else. After a reload it waits for the loading screen to finish.
+  useEffect(() => {
+    if (due && ready) setOpen(true)
+  }, [due, ready])
 
   const stampPrompted = (fields) =>
     supabase

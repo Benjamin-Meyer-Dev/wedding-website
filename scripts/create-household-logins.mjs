@@ -1,14 +1,17 @@
 // Creates one login per household that doesn't have one yet, and writes the
 // usernames + passwords to household-logins.csv for printing the invitations.
 //
-// Username = the household's distinct guest surnames, alphabetical, max two,
-// lowercased with accents/spaces/punctuation stripped:
-//   Anna & Tom Smith        -> smith
-//   Anna Smith & Tom Jones  -> jonessmith
-//   Garcia family (5)       -> garcia
-//   second Smith household  -> smith2
+// Username = every guest's first initial plus surname, lowercased with
+// accents/spaces/punctuation stripped. Guests who share a surname share it
+// once, their initials in front in alphabetical order; different surnames
+// follow one another alphabetically:
+//   Tom Smith                                 -> tsmith
+//   Anna & Tom Smith (or Tom & Anna)          -> atsmith
+//   Anna Smith & Tom Jones                    -> tjonesasmith
+//   Diego, Elena, Luis, Maria & Sofia Garcia  -> delmsgarcia
+//   a second Anna & Tom Smith household       -> atsmith2
 // The login form (src/pages/Login.jsx) normalises what guests type the same
-// way, so "Smith Jones" or "smith-jones" both work.
+// way, so "A.T. Smith" or "at-smith" both work.
 //
 // Needs SUPABASE_SERVICE_ROLE_KEY in .env.local (Dashboard → Project Settings
 // → API). That key bypasses all security — it lives only on this machine and
@@ -28,7 +31,6 @@ import { randomInt } from 'node:crypto'
 import { appendFileSync, existsSync } from 'node:fs'
 
 const USERNAME_DOMAIN = 'wedding.local' // must match src/pages/Login.jsx
-const MAX_SURNAMES = 2
 const OUT_FILE = 'household-logins.csv'
 const apply = process.argv.includes('--apply')
 const fixedPassword = process.argv.find((a) => a.startsWith('--password='))?.slice('--password='.length)
@@ -43,6 +45,23 @@ const supabase = createClient(url, serviceKey, { auth: { persistSession: false }
 
 // Keep in sync with normalizeUsername in src/pages/Login.jsx
 const slug = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+// The username rule above, minus the clash number. Keep in sync with the
+// SQL-editor version, supabase/create-household-logins.sql. Returns null when
+// a guest's first or last name has no a-z/0-9 letters to build from.
+function usernameBase(guests) {
+  const initialsBySurname = new Map()
+  for (const g of guests) {
+    const surname = slug(g.last_name ?? '')
+    const initial = slug(g.first_name ?? '')[0]
+    if (!surname || !initial) return null
+    initialsBySurname.set(surname, [...(initialsBySurname.get(surname) ?? []), initial])
+  }
+  return [...initialsBySurname.keys()]
+    .sort()
+    .map((surname) => initialsBySurname.get(surname).sort().join('') + surname)
+    .join('')
+}
 
 // no 0/o, 1/l/i — the password gets read off a printed card
 const PW_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
@@ -79,13 +98,12 @@ const skipped = []
 for (const h of households) {
   if (h.user_id) continue
   const guests = [...h.guests].sort((a, b) => a.first_name.localeCompare(b.first_name))
-  if (guests.length === 0 || guests.some((g) => !g.last_name?.trim())) {
-    skipped.push(`${h.display_name}: ${guests.length ? 'a guest has no last_name' : 'no guests'}`)
+  const base = guests.length ? usernameBase(guests) : null
+  if (!base) {
+    skipped.push(`${h.display_name}: ${guests.length ? 'a guest is missing a first or last name' : 'no guests'}`)
     continue
   }
 
-  const surnames = [...new Set(guests.map((g) => slug(g.last_name)).filter(Boolean))].sort()
-  const base = surnames.slice(0, MAX_SURNAMES).join('')
   let username = base
   for (let n = 2; taken.has(username); n++) username = `${base}${n}`
   taken.add(username)

@@ -233,7 +233,10 @@
   z-index: var(--z, 10);
   will-change: transform;
 }
-.story-fav-slot:hover, .story-fav-slot:focus-within { z-index: 90; }
+/* Hover only raises a print that has landed in the spread - Story.jsx sets
+   data-landed. In the stack or mid-flight, a hovered print (or a phone's sticky
+   tap-hover) would jump to the top of the pile out of turn. */
+.story-fav-slot[data-landed]:hover, .story-fav-slot:focus-within { z-index: 90; }
 
 .story-fav-print {
   display: block;
@@ -248,7 +251,7 @@
   line-height: 0;
   transition: transform 260ms cubic-bezier(.25, .9, .35, 1), box-shadow 260ms ease;
 }
-.story-fav-print:hover, .story-fav-print:focus-visible {
+.story-fav-slot[data-landed] .story-fav-print:hover, .story-fav-print:focus-visible {
   transform: translateY(-8px) scale(1.04);
   box-shadow: 0 30px 50px -18px rgba(21, 50, 74, 0.55);
 }
@@ -315,58 +318,131 @@
 }
 
 /* ---------------- Lightbox ----------------
-   Portalled to <body>, so it clears the scene's overflow and the app's. */
+   Portalled to <body>, so it clears the scene's overflow and the app's.
+   One row: arrow, photo with its count underneath, arrow. The arrows sit beside
+   the photo rather than over it, and the photo's width allowance leaves room
+   for them. */
 .story-lightbox {
+  --lb-pad: 28px;
+  --lb-gap: 20px;
+  --lb-btn: 46px;
   position: fixed;
   inset: 0;
   z-index: 50; /* over the navbar (30), under the page-transition curtain (70) */
-  display: grid;
-  place-items: center;
-  padding: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lb-gap);
+  padding: var(--lb-pad);
   /* No backdrop-filter: at 86% opacity the blur is invisible, but it still
      re-blurred the whole screen every frame over the drifting orbs. */
   background: rgba(21, 50, 74, 0.86);
   animation: page-fade 200ms ease both;
+  /* How far a photo travels as it slides in or out. It fades on the way, so it
+     doesn't need to clear the screen to read as gone - and on a wide monitor a
+     full-width trip in under half a second is a lurch, not a slide. */
+  --lb-slide: min(50vw, 600px);
+  --lb-ease: cubic-bezier(.22, .8, .3, 1);
+  /* A sliding photo never pushes the page out sideways. */
+  overflow: hidden;
+  /* Any click closes it, so say so. Pinch-zoom stays; single-finger panning is
+     handed to the swipe handler instead of the browser. */
+  cursor: zoom-out;
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.story-lightbox img {
-  max-width: min(92vw, 1080px);
-  max-height: 84vh;
+.story-lightbox:focus { outline: none; }
+.story-lb-frame {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+/* Sized by the photo on show. While a slide runs, the one leaving is laid over
+   it, centred, without taking up room of its own - so the frame, the count and
+   the arrows don't jump about when the two photos are different shapes. */
+.story-lb-stage { position: relative; }
+.story-lb-photo {
+  display: block;
+  max-width: min(calc(100vw - 2 * (var(--lb-pad) + var(--lb-gap) + var(--lb-btn))), 1080px);
+  /* Less the count line and its gap, so photo and count fit together. */
+  max-height: calc(84vh - 30px);
   width: auto;
   height: auto;
   padding: 10px;
   background: var(--glass-bg);
   border-radius: 6px;
   box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7);
+  /* The spring back to the middle after a drag too short to count as a swipe.
+     Held off while the finger is down (data-drag), or the photo would trail
+     behind it. */
+  transition: transform 320ms var(--lb-ease);
+}
+.story-lb-photo[data-drag] { transition: none; }
+
+/* A slide: the photo on show leaves against --dir while the next comes in
+   along it. Each starts from --from / --from-o when Story.jsx has one - where a
+   drag let go, or where a slide that just got turned round had got to - and
+   otherwise from rest (leaving) or the far edge (arriving). The transition is
+   off for both: the animation owns the movement. */
+.story-lb-photo--out,
+.story-lb-photo--in { transition: none; }
+.story-lb-photo--out {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* `translate`, not `transform`, so the centring stays out of the slide's way. */
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: lb-out 440ms var(--lb-ease) both;
+}
+.story-lb-photo--in { animation: lb-in 440ms var(--lb-ease) both; }
+@keyframes lb-out {
+  from { transform: translateX(var(--from, 0px)); opacity: var(--from-o, 1); }
+  to { transform: translateX(calc(var(--dir) * -1 * var(--lb-slide))); opacity: 0; }
+}
+@keyframes lb-in {
+  from { transform: translateX(var(--from, calc(var(--dir) * var(--lb-slide)))); opacity: var(--from-o, 0); }
+  to { transform: none; opacity: 1; }
 }
 .story-lb-btn {
-  position: absolute;
+  flex: none;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: var(--lb-btn);
+  height: var(--lb-btn);
   padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: rgba(255, 255, 255, 0.14);
   color: #fff;
+  cursor: pointer;
   transition: background 200ms ease, border-color 200ms ease;
+  /* Over a photo sliding past underneath. */
+  position: relative;
+  z-index: 1;
 }
 .story-lb-btn:hover { background: rgba(255, 255, 255, 0.28); border-color: rgba(255, 255, 255, 0.6); }
 .story-lb-btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
 .story-lb-btn svg { width: 22px; height: 22px; }
-.story-lb-prev { left: 18px; top: 50%; transform: translateY(-50%); }
-.story-lb-next { right: 18px; top: 50%; transform: translateY(-50%); }
-.story-lb-close { top: 18px; right: 18px; }
 .story-lb-count {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
   font-family: var(--font-ui);
   font-size: 12px;
+  line-height: 16px;
   letter-spacing: 0.16em;
   color: rgba(255, 255, 255, 0.8);
   font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Touch screens swipe between photos instead, so the arrows go and the photo
+   takes the width they were holding. */
+@media (pointer: coarse) {
+  .story-lightbox { --lb-pad: 16px; }
+  .story-lb-btn { display: none; }
+  .story-lb-photo { max-width: min(calc(100vw - 2 * var(--lb-pad)), 1080px); }
 }
 
 /* Deliberately NOT gated on `prefers-reduced-motion`. An earlier version showed

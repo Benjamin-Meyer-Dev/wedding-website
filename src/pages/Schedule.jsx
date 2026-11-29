@@ -320,12 +320,20 @@ export default function Schedule() {
                 <span className="tl-title">{ev.title}</span>
               </div>
 
-              {/* Inline detail — shown in the mobile/vertical layout only. */}
+              {/* Inline detail — shown in the mobile/vertical layout only, with
+                  a thumbnail of the photo the desktop stage shows. Lazy: the
+                  card is display:none on desktop, so these never load there,
+                  and on a phone only the cards scrolled near are fetched. */}
               <div className="tl-card glass" aria-hidden="true">
-                <span className="tl-card-phase">{ev.phase === 'ceremony' ? 'Ceremony' : 'Reception'}</span>
-                <p className="tl-card-time">{timeText(idx)}</p>
-                <p className="tl-card-venue">{ev.venue}</p>
-                <p className="tl-card-desc">{ev.desc}</p>
+                <div className="tl-card-photo">
+                  <img src={ev.photo} alt="" loading="lazy" decoding="async" draggable={false} />
+                </div>
+                <div className="tl-card-body">
+                  <span className="tl-card-phase">{ev.phase === 'ceremony' ? 'Ceremony' : 'Reception'}</span>
+                  <p className="tl-card-time">{timeText(idx)}</p>
+                  <p className="tl-card-venue">{ev.venue}</p>
+                  <p className="tl-card-desc">{ev.desc}</p>
+                </div>
               </div>
             </article>
           ))}

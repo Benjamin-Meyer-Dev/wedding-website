@@ -40,7 +40,7 @@ RLS. Paste it into the Supabase SQL editor and run. Safe + idempotent.
 ### 3. Run the RLS audit
 The audit queries are embedded as comments at the bottom of `0003_lockdown.sql`.
 Run them in the SQL editor and confirm:
-- RLS = true on `households`, `guests`, `rsvps`, `registry_purchases`.
+- RLS = true on `households`, `guests`, `rsvps`.
 - Every policy scopes by `auth.uid()` (directly or via `current_user_household_id`).
   No policy targets the `anon` role or uses a bare `true`.
 - `anon` has zero table privileges (after migration 0003).
@@ -77,4 +77,7 @@ any hardcoded content needs to move behind auth. For most weddings: leave as-is.
 - Since `0008_household_logins.sql`: one login per household (`households.user_id`),
   guests are name-only rows in `guests`, rsvps are keyed by `guest_id`, and
   `household_members` no longer exists.
+- Since `0010_drop_registry_purchases.sql`: `registry_purchases` no longer exists.
+  The Gifts page only links out to registries hosted elsewhere (Amazon etc.),
+  which track purchases themselves, so no registry data is stored in Supabase.
 - The only billing surface is Supabase; no Storage / Edge Functions / Realtime in use.
