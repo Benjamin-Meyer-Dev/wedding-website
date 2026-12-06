@@ -1046,12 +1046,27 @@
 .rsvp-dot.is-done { background: var(--accent-bright); border-color: var(--accent-bright); }
 .rsvp-dot.is-on { width: 26px; border-radius: 999px; background: var(--accent); border-color: var(--accent); }
 
+/* Collapsed (no height, and the negative margin cancels the .rsvp-inner gap
+   above it) until there is a status to show, so an untouched page ends at the
+   card, --scene-bottom from the bottom edge like every other page, rather
+   than above an empty reserved row. The first status eases the 20px row open
+   (0fr -> 1fr), and Rsvp.jsx keeps the text from blanking between edits, so
+   it opens once and stays put. */
 .rsvp-savenote {
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  margin: calc(-1 * var(--stack-gap)) 0 0;
+  transition: grid-template-rows 260ms cubic-bezier(.33, 1, .68, 1), margin-top 260ms cubic-bezier(.33, 1, .68, 1);
+}
+.rsvp-savenote.is-on { grid-template-rows: 1fr; margin-top: 0; }
+/* No fixed height: the line-height gives the open row its 20px, and
+   min-height: 0 + overflow: hidden let the span shrink with the row. */
+.rsvp-savenote-text {
+  min-height: 0;
+  overflow: hidden;
+  line-height: 20px;
+  text-align: center;
   font-family: var(--font-ui);
   font-weight: 500;
   font-size: var(--text-min);
@@ -1060,8 +1075,6 @@
   color: var(--text-muted);
   white-space: nowrap;
 }
-/* Keep this row reserved even while idle. Saving and "All saved" can then
-   update the live region without changing the centred RSVP layout's height. */
 
 /* very short viewports: let the card scroll internally rather than clip */
 @media (max-height: 700px) {

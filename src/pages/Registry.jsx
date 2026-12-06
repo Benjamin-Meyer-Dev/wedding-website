@@ -10,7 +10,8 @@ import './Registry.css'
 //
 // TODO(couple): paste each registry's public share link into `url`. Until one
 // is set, its card shows "Coming Soon" instead of a dead link. Add or
-// remove entries freely; the cards centre themselves (one to three read best).
+// remove entries freely; the cards centre themselves and all come out the same
+// size (one to three read best).
 //   label  small uppercase line above the heading, usually the store's name
 //   name   the card's heading
 //   note   a sentence under the heading (optional)
@@ -19,6 +20,8 @@ import './Registry.css'
 //          panel shows `Icon`). It fills the panel and is cropped to fit.
 //   imageBg  for a logo on a flat colour: shows the image whole instead of
 //          cropping it, on this colour (match the image's own background)
+//   imageScale  with imageBg: enlarges (above 1) or shrinks (below 1) the logo
+//          so its mark looks the same size as the other cards' (default 1)
 const REGISTRIES = [
   {
     key: 'amazon',
@@ -30,6 +33,8 @@ const REGISTRIES = [
     cta: 'View Registry',
     image: amazonLogo,
     imageBg: '#ae947d',
+    // its mark fills ~60% of the image, the Walmart spark ~80%
+    imageScale: 1.3,
   },
   {
     key: 'walmart',
@@ -58,11 +63,15 @@ function RegistryCard({ registry: r, i }) {
       style={{ '--rd': `${160 + i * 90}ms` }}
       {...linkProps}
     >
-      <div className={`reg-card-art tone-${i % 3}`} aria-hidden="true">
+      <div
+        className={`reg-card-art tone-${i % 3}`}
+        style={r.imageBg ? { background: r.imageBg } : undefined}
+        aria-hidden="true"
+      >
         {r.image
           ? <span
               className={`reg-card-photo${r.imageBg ? ' reg-card-photo--contain' : ''}`}
-              style={{ backgroundImage: `url(${r.image})`, backgroundColor: r.imageBg }}
+              style={{ backgroundImage: `url(${r.image})`, '--logo-scale': r.imageScale }}
             />
           : <Icon className="reg-card-art-icon" />}
       </div>
@@ -99,7 +108,7 @@ export default function Registry() {
           </p>
         </header>
 
-        <div className="reg-cards">
+        <div className="reg-cards" style={{ '--reg-count': REGISTRIES.length }}>
           {REGISTRIES.map((r, i) => <RegistryCard key={r.key} registry={r} i={i} />)}
         </div>
 

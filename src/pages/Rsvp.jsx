@@ -153,7 +153,6 @@ export default function Rsvp() {
   }, [drafts, initial])
 
   const setField = (guestId, field, value) => {
-    setSavedAt(null)
     setDrafts((d) => {
       const next = { ...(d[guestId] ?? emptyDraft()), [field]: value }
       if (field === 'attending' && value !== 'yes') {
@@ -250,6 +249,12 @@ export default function Rsvp() {
 
   const total = guests.length
   const safeActive = Math.min(active, total - 1)
+  // "Saving…" covers the debounce wait as well as the request, so once the
+  // note has appeared it never blanks between edits (which would collapse and
+  // reopen its row on every keystroke).
+  const saveNote = saveError
+    ? "Couldn't save. We'll try again."
+    : saving || isDirty ? 'Saving…' : savedAt ? 'All saved ✓' : ''
   const go = (delta) => {
     setExtrasAnimating(false)
     setActive((a) => Math.max(0, Math.min(total - 1, Math.min(a, total - 1) + delta)))
@@ -446,8 +451,11 @@ export default function Rsvp() {
           </div>
         )}
 
-        <p className="rsvp-savenote" aria-live="polite">
-          {saveError ? "Couldn't save. We'll try again." : saving ? 'Saving…' : savedAt ? 'All saved ✓' : ''}
+        {/* Always in the DOM (a live region must exist before its text
+            changes), but collapsed until there is something to say, so an
+            untouched page ends at the card like every other page. */}
+        <p className={`rsvp-savenote${saveNote ? ' is-on' : ''}`} aria-live="polite">
+          <span className="rsvp-savenote-text">{saveNote}</span>
         </p>
       </div>
     </section>
