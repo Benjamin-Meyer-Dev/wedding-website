@@ -1,52 +1,53 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check as IconCheck, X as IconX, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check as IconCheck, X as IconX, ChevronLeft, ChevronRight, Utensils } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 import { useHousehold } from '../lib/HouseholdContext.jsx'
-import chickenImg from '../assets/Chicken.jpg'
-import beefImg from '../assets/Beef.jpg'
-import fishImg from '../assets/Fish.jpg'
-import vegetarianImg from '../assets/Vegetarian.jpg'
-import veganImg from '../assets/Vegan.jpg'
 import './Rsvp.css'
 
-// Drop real photos into /public/meals/ (e.g. chicken.jpg) and set the path
-// in `image:` below. Until then, each tile shows a tinted placeholder.
+// TODO(couple): no meal photos yet, so every tile shows a placeholder (a
+// tinted panel with a utensils icon). To add one, put the photo in src/assets,
+// import it at the top (e.g. `import beefImg from '../assets/Beef.jpg'`) and
+// set it as that meal's `image:`. Also confirm each dish's description.
 const MEAL_OPTIONS = [
-  {
-    value: 'chicken',
-    label: 'Chicken',
-    desc: 'Pan-roasted breast with thyme jus, charred lemon, and seasonal vegetables.',
-    image: chickenImg,
-  },
   {
     value: 'beef',
     label: 'Beef',
     desc: 'Slow-braised short rib with red-wine reduction and creamy parmesan polenta.',
-    image: beefImg,
+    image: null,
   },
   {
-    value: 'fish',
-    label: 'Fish',
-    desc: 'Cedar-planked salmon with citrus, dill butter, and grilled spring greens.',
-    image: fishImg,
+    value: 'chicken',
+    label: 'Chicken',
+    desc: 'Pan-roasted breast with thyme jus, charred lemon, and seasonal vegetables.',
+    image: null,
   },
   {
-    value: 'vegetarian',
-    label: 'Vegetarian',
-    desc: 'Wild mushroom and root-vegetable wellington with herbed beurre blanc.',
-    image: vegetarianImg,
-  },
-  {
-    value: 'vegan',
-    label: 'Vegan',
-    desc: 'Cauliflower steak with chimichurri, beluga lentils, and charred broccolini.',
-    image: veganImg,
+    value: 'pasta',
+    label: 'Pasta',
+    desc: 'Penne with roasted tomato, fresh basil, and shaved parmesan.',
+    image: null,
   },
 ]
 
-// Allowed values, mirrored by DB CHECK constraints (migrations/0002_input_hardening.sql).
+// Dietary checkboxes, independent of the main: a guest can tick any number.
+// Stored as an array in rsvps.dietary_prefs, always in this order.
+const DIETARY_OPTIONS = [
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'gluten_free', label: 'Gluten-free' },
+  { value: 'dairy_free', label: 'Dairy-free' },
+  { value: 'vegan', label: 'Vegan' },
+]
+
+// Allowed values, mirrored by DB CHECK constraints (migrations/0011_menu_dietary_prefs.sql).
 const MEAL_VALUES = new Set(MEAL_OPTIONS.map((o) => o.value))
 const MAX_NOTES = 500
+
+// Known values only, in DIETARY_OPTIONS order. One fixed order means two
+// selections can be compared with a plain join (see isDirty).
+function cleanPrefs(value) {
+  const picked = new Set(Array.isArray(value) ? value : [])
+  return DIETARY_OPTIONS.filter((o) => picked.has(o.value)).map((o) => o.value)
+}
 
 // Defence in depth: the database is the real boundary (a session can hit the
 // REST API directly), but we normalise here so only known-good values are sent.
@@ -63,7 +64,7 @@ function cleanNotes(value) {
 }
 
 function emptyDraft() {
-  return { attending: null, meal_choice: null, dietary_notes: '' }
+  return { attending: null, meal_choice: null, dietary_prefs: [], dietary_notes: '' }
 }
 
 export default function Rsvp() {
@@ -112,7 +113,7 @@ export default function Rsvp() {
 
     supabase
       .from('rsvps')
-      .select('guest_id, attending, meal_choice, dietary_notes')
+      .select('guest_id, attending, meal_choice, dietary_prefs, dietary_notes')
       .eq('household_id', householdId)
       .then(({ data, error }) => {
         if (cancelled) return
@@ -127,6 +128,7 @@ export default function Rsvp() {
           next[row.guest_id] = {
             attending: row.attending ?? null,
             meal_choice: row.meal_choice ?? null,
+            dietary_prefs: cleanPrefs(row.dietary_prefs),
             dietary_notes: row.dietary_notes ?? '',
           }
         }
@@ -144,6 +146,7 @@ export default function Rsvp() {
       const b = initial[id] ?? emptyDraft()
       if (a.attending !== b.attending) return true
       if (a.meal_choice !== b.meal_choice) return true
+      if (a.dietary_prefs.join() !== b.dietary_prefs.join()) return true
       if ((a.dietary_notes ?? '') !== (b.dietary_notes ?? '')) return true
     }
     return false
@@ -155,10 +158,18 @@ export default function Rsvp() {
       const next = { ...(d[guestId] ?? emptyDraft()), [field]: value }
       if (field === 'attending' && value !== 'yes') {
         next.meal_choice = null
+        next.dietary_prefs = []
         next.dietary_notes = ''
       }
       return { ...d, [guestId]: next }
     })
+  }
+
+  const toggleDiet = (guestId, current, value) => {
+    const next = current.includes(value)
+      ? current.filter((v) => v !== value)
+      : [...current, value]
+    setField(guestId, 'dietary_prefs', cleanPrefs(next))
   }
 
   const setAttendance = (guestId, current, value) => {
@@ -192,6 +203,7 @@ export default function Rsvp() {
           household_id: householdId,
           attending,
           meal_choice: attending === 'yes' ? meal : null,
+          dietary_prefs: attending === 'yes' ? cleanPrefs(d.dietary_prefs) : [],
           dietary_notes: attending === 'yes' ? cleanNotes(d.dietary_notes) : null,
         }
       })
@@ -265,9 +277,9 @@ export default function Rsvp() {
   return (
     <section className="scene rsvp">
       <div className="rsvp-inner">
-        <header className="rsvp-head">
-          <h1 className="page-title rev" style={{ '--rd': '90ms' }}>Will you join us?</h1>
-          <p className="rsvp-sub rev" style={{ '--rd': '180ms' }}>Kindly respond by April 1, 2027.</p>
+        <header className="page-head rsvp-head">
+          <h1 className="page-title rev" style={{ '--rd': '70ms' }}>Will You Join Us?</h1>
+          <p className="page-sub rev" style={{ '--rd': '110ms' }}>Kindly respond by April 1, 2027.</p>
         </header>
 
         <div className="rsvp-deck">
@@ -360,7 +372,9 @@ export default function Rsvp() {
                                     <span
                                       className="rsvp-meal-image"
                                       style={image ? { backgroundImage: `url(${image})` } : undefined}
-                                    />
+                                    >
+                                      {!image && <Utensils aria-hidden="true" />}
+                                    </span>
                                     <span className="rsvp-meal-veil" />
                                     <span className="rsvp-meal-text">
                                       <span className="rsvp-meal-lbl">{label}</span>
@@ -372,14 +386,35 @@ export default function Rsvp() {
                             </div>
                           </fieldset>
 
+                          <fieldset className="rsvp-diet">
+                            <legend className="rsvp-field-lbl rsvp-menu-label">Dietary needs (optional)</legend>
+                            <div className="rsvp-diet-grid">
+                              {DIETARY_OPTIONS.map(({ value, label }) => {
+                                const on = d.dietary_prefs.includes(value)
+                                return (
+                                  <label key={value} className={`rsvp-diet-opt${on ? ' is-on' : ''}`}>
+                                    <input
+                                      type="checkbox"
+                                      className="rsvp-diet-input"
+                                      checked={on}
+                                      onChange={() => toggleDiet(mm.id, d.dietary_prefs, value)}
+                                    />
+                                    <span className="rsvp-diet-box" aria-hidden="true"><IconCheck /></span>
+                                    <span className="rsvp-diet-lbl">{label}</span>
+                                  </label>
+                                )
+                              })}
+                            </div>
+                          </fieldset>
+
                           <label className="rsvp-field">
-                            <span className="rsvp-field-lbl">Dietary restrictions (optional)</span>
+                            <span className="rsvp-field-lbl">Other dietary restrictions or allergies (optional)</span>
                             <textarea
                               value={d.dietary_notes}
                               onChange={(e) => setField(mm.id, 'dietary_notes', e.target.value)}
                               rows={2}
                               maxLength={500}
-                              placeholder="Allergies, intolerances, anything we should know."
+                              placeholder="Allergies, intolerances, anything else we should know."
                             />
                           </label>
                         </div>

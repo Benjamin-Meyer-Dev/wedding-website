@@ -21,7 +21,7 @@ const EVENTS = [
   { time: '2:00 PM', title: 'Mass Starts', venue: 'St. Agnes Church', desc: 'The nuptial Mass begins.', phase: 'ceremony', icon: 'church', photo: massPhoto },
   { time: '3:30 PM', title: 'Travel to Reception', venue: 'En route', desc: 'A short drive over to the celebration.', phase: 'ceremony', icon: 'car', photo: travelPhoto },
   { time: '4:30 PM', title: 'Cocktail Hour', venue: 'Rebel Creek Golf Club', desc: 'Drinks & canapés out on the terrace.', phase: 'reception', icon: 'cocktail', photo: cocktailPhoto },
-  { time: '6:00 PM', title: 'Dinner Start', venue: 'Rebel Creek Golf Club', desc: 'A seated dinner is served.', phase: 'reception', icon: 'dinner', photo: dinnerPhoto },
+  { time: '6:00 PM', title: 'Dinner Starts', venue: 'Rebel Creek Golf Club', desc: 'A seated dinner is served.', phase: 'reception', icon: 'dinner', photo: dinnerPhoto },
   { time: '8:00 PM', title: 'Party Time', venue: 'Rebel Creek Golf Club', desc: 'The dance floor opens, let’s celebrate.', phase: 'reception', icon: 'music', photo: partyPhoto },
   { time: '11:30 PM', title: 'Last Call', venue: 'Rebel Creek Golf Club', desc: 'One more from the bar before we wrap.', phase: 'reception', icon: 'glass', photo: barPhoto },
   { time: '12:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'A sparkler send-off as you head home.', phase: 'reception', icon: 'home', photo: sparklersPhoto },
@@ -220,6 +220,9 @@ export default function Schedule() {
     <section className="sched">
       <header className="page-head sched-head">
         <h1 className="page-title rev" style={{ '--rd': '70ms' }}>Order of the Day</h1>
+        <p className="page-sub rev" style={{ '--rd': '110ms' }}>
+          From the ceremony at St. Agnes to the last dance at Rebel Creek.
+        </p>
       </header>
 
       {/* Hovering anywhere in the hero pauses the auto-rotation. */}

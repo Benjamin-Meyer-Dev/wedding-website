@@ -92,9 +92,9 @@
 }
 .elp-field span {
   font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 10px;
-  letter-spacing: 0.34em;
+  font-weight: var(--label-weight);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--accent);
   text-align: center;
@@ -145,8 +145,8 @@
   color: #fff;
   font-family: var(--font-ui);
   font-weight: 600;
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
+  font-size: var(--button-size);
+  letter-spacing: var(--button-track);
   text-transform: uppercase;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;

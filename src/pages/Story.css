@@ -33,12 +33,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 29px;
+  --stack-gap: 29px;   /* read by .page-head (App.css) to keep the shared header gap */
+  gap: var(--stack-gap);
 }
 .story-head { text-align: center; }
-/* The .story-inner gap already separates header and timeline, so drop the extra
-   .page-head bottom margin (compound selector to outrank App.css's .page-head). */
-.page-head.story-head { margin-bottom: 0; }
 
 /* ---------------- Narrative timeline ---------------- */
 .story-timeline {
@@ -161,11 +159,12 @@
 /* Items with their text on the left of the line right-align it, so every
    milestone's text runs up against the timeline rather than the page edge. */
 .story-item--right .story-content { align-items: flex-end; text-align: right; }
+/* Sizes come from the shared tokens in App.css. */
 .story-date {
   font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.22em;
+  font-weight: var(--label-weight);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--accent);
   font-variant-numeric: lining-nums tabular-nums;
@@ -174,7 +173,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 28px;
+  font-size: var(--card-title-size);
   line-height: 1.1;
   color: var(--ink-blue);
   letter-spacing: -0.012em;
@@ -183,8 +182,8 @@
   margin: 0;
   font-family: var(--font-ui);
   font-weight: 400;
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: var(--card-text-size);
+  line-height: var(--card-text-lh);
   color: var(--text-soft);
 }
 
@@ -297,7 +296,7 @@
   pointer-events: none; /* never in the way of a print underneath it */
   white-space: nowrap;
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: var(--text-min);
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -311,18 +310,9 @@
   50%      { transform: translateY(5px); opacity: 1; }
 }
 
-/* The title rides inside the pin rather than scrolling away above it, so the
-   section stays labelled the whole time the stack is opening. */
-.story-gallery-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 40px;
-  line-height: 1.15;
-  letter-spacing: -0.012em;
-  color: var(--ink-blue);
-  text-align: center;
-}
+/* The title (the shared .section-title, App.css) rides inside the pin rather
+   than scrolling away above it, so the section stays labelled the whole time
+   the stack is opening. */
 
 /* ---------------- Lightbox ----------------
    Portalled to <body>, so it clears the scene's overflow and the app's.
@@ -488,5 +478,4 @@
      enough that the column width is what limits the photo. */
   .story-photo { --story-photo-h: min(620px, 68vh); justify-content: flex-start; }
   .story-item--right .story-content { align-items: flex-start; text-align: left; }
-  .story-gallery-title { font-size: 32px; }
 }

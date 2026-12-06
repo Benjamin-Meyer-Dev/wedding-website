@@ -1,5 +1,6 @@
-import { ShoppingBag, ArrowUpRight, Clock, PackageCheck } from 'lucide-react'
+import { ShoppingBag, ArrowUpRight, Clock } from 'lucide-react'
 import amazonLogo from '../assets/Amazon.jpg'
+import walmartLogo from '../assets/Walmart.jpg'
 import './Registry.css'
 
 // ---- Registries ----
@@ -8,7 +9,7 @@ import './Registry.css'
 // this page is only a set of links and stores nothing on our side.
 //
 // TODO(couple): paste each registry's public share link into `url`. Until one
-// is set, its card shows "Link coming soon" instead of a dead link. Add or
+// is set, its card shows "Coming Soon" instead of a dead link. Add or
 // remove entries freely; the cards centre themselves (one to three read best).
 //   label  small uppercase line above the heading, usually the store's name
 //   name   the card's heading
@@ -23,12 +24,23 @@ const REGISTRIES = [
     key: 'amazon',
     Icon: ShoppingBag,
     label: 'Amazon',
-    name: 'Our Amazon Registry',
+    name: 'For Our First Home',
     note: 'Home and kitchen pieces for our first place together.',
     url: null,
     cta: 'View Registry',
     image: amazonLogo,
     imageBg: '#ae947d',
+  },
+  {
+    key: 'walmart',
+    Icon: ShoppingBag,
+    label: 'Walmart',
+    name: 'The Everyday Essentials',
+    note: 'Everyday essentials to help us settle in.',
+    url: null,
+    cta: 'View Registry',
+    image: walmartLogo,
+    imageBg: '#0253e3',
   },
 ]
 
@@ -55,7 +67,7 @@ function RegistryCard({ registry: r, i }) {
           : <Icon className="reg-card-art-icon" />}
       </div>
       <div className="reg-card-body">
-        <span className="reg-card-label"><Icon aria-hidden="true" />{r.label}</span>
+        <span className="reg-card-label">{r.label}</span>
         <h2 className="reg-card-name">{r.name}</h2>
         {r.note && <p className="reg-card-note">{r.note}</p>}
         <div className="reg-card-foot">
@@ -66,7 +78,7 @@ function RegistryCard({ registry: r, i }) {
             </span>
           ) : (
             <span className="reg-card-cta reg-card-cta--pending">
-              <Clock aria-hidden="true" /> Link coming soon
+              <Clock aria-hidden="true" /> Coming Soon
             </span>
           )}
         </div>
@@ -92,7 +104,6 @@ export default function Registry() {
         </div>
 
         <p className="reg-foot rev-fade" style={{ '--rd': `${240 + REGISTRIES.length * 90}ms` }}>
-          <PackageCheck aria-hidden="true" />
           Each store keeps its list up to date as gifts are bought, so you will
           always see what is still available.
         </p>

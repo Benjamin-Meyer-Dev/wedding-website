@@ -125,7 +125,7 @@
   margin: 0;
   font-family: var(--font-ui);
   font-weight: 500;
-  font-size: 11px;
+  font-size: var(--text-min);
   letter-spacing: 0.42em;
   text-transform: uppercase;
   color: var(--accent);
@@ -183,7 +183,7 @@
 .field-lbl {
   font-family: var(--font-ui);
   font-weight: 500;
-  font-size: 10px;
+  font-size: var(--text-min);
   letter-spacing: 0.34em;
   text-transform: uppercase;
   color: var(--accent);
@@ -402,8 +402,8 @@
        way and the scene scrolls instead. --login-avail is the viewport less
        the scene's 26px padding, the 36px head, the 8px gap, the figure's
        own 16px top and bottom margins and the form
-       (203px here; the tiers below restate it for their smaller forms). */
-    --login-avail: calc(100dvh - 305px);
+       (214px here; the tiers below restate it for their smaller forms). */
+    --login-avail: calc(100dvh - 316px);
     min-height: min(832px, calc((100vw - 32px) * 1.3), max(240px, var(--login-avail)));
     overflow: hidden;
     border-radius: 50% 50% 20px 20px / 30% 30% 20px 20px;
@@ -456,9 +456,9 @@
   .login-card-head .login-date { justify-self: start; }
   /* Tag and date flank the monogram on one line: identical size, tracking,
      and the monogram's own ink blue so the band reads as one piece. */
-  .login-tag { font-size: 10.5px; letter-spacing: 0.34em; color: var(--ink-blue); }
+  .login-tag { font-size: var(--text-min); letter-spacing: 0.34em; color: var(--ink-blue); }
   .login-mono { font-size: 34px; } /* sized for the one-line head band */
-  .login-date { font-size: 10.5px; letter-spacing: 0.34em; color: var(--ink-blue); }
+  .login-date { font-size: var(--text-min); letter-spacing: 0.34em; color: var(--ink-blue); }
   .login-rule { display: none; }
   /* The form: a plain block BELOW the arch, on the page background like the
      homepage's text bands — nothing overlays the photo. */
@@ -470,33 +470,40 @@
     gap: 12px;
   }
   .field { gap: 6px; }
-  .field-lbl { font-size: 8.5px; letter-spacing: 0.26em; }
+  .field-lbl { font-size: var(--text-min); letter-spacing: 0.26em; }
   .field input { font-size: 16px; padding: 12px 14px; border-radius: 10px; }
-  .login-btn { padding: 15px 18px; font-size: 11px; letter-spacing: 0.28em; border-radius: 999px; }
+  .login-btn { padding: 15px 18px; font-size: var(--text-min); letter-spacing: 0.28em; border-radius: 999px; }
 }
 
 @media (max-width: 520px) {
   /* Phones should fit without scrolling: drop the tall portrait floor and
      let the arch compress to the viewport (still capped at natural crop). */
   .login-figure {
-    --login-avail: calc(100dvh - 268px); /* 166px form */
+    --login-avail: calc(100dvh - 280px); /* 178px form */
     min-height: min(320px, max(240px, var(--login-avail)));
   }
-  .login-tag { font-size: 9.5px; letter-spacing: 0.26em; }
+  /* At 12px, "Save the Date" and the date don't fit on one line beside the
+     monogram, so each becomes a deliberate two-line stack (two 15px lines
+     fill the 36px band), aligned in towards the monogram. */
+  .login-tag,
+  .login-date { font-size: var(--text-min); letter-spacing: 0.2em; line-height: 1.25; }
+  .login-tag > span,
+  .login-date > span { display: block; }
+  .login-tag { text-align: right; }
+  .login-date { text-align: left; }
   .login-mono { font-size: 30px; } /* one-line head band on narrow phones */
-  .login-date { font-size: 9.5px; letter-spacing: 0.26em; }
   .login-form { gap: 10px; }
   .field { gap: 2px; }
-  .field-lbl { font-size: 8.5px; letter-spacing: 0.22em; }
+  .field-lbl { font-size: var(--text-min); letter-spacing: 0.22em; }
   .field input { font-size: 16px; padding: 8px 12px; } /* 16px keeps iOS from zooming on focus */
-  .login-btn { padding: 11px 16px; font-size: 10.5px; letter-spacing: 0.26em; }
+  .login-btn { padding: 11px 16px; font-size: var(--text-min); letter-spacing: 0.26em; }
 }
 
 /* Short / landscape screens (e.g. a phone turned sideways): compress the
    form so the arch keeps as much height as possible before the scene has
    to start scrolling. */
 @media (max-width: 1200px) and (max-height: 560px) {
-  .login-figure { --login-avail: calc(100dvh - 253px); } /* 151px form */
+  .login-figure { --login-avail: calc(100dvh - 264px); } /* 162px form */
   .login-form { gap: 6px; }
   .field { gap: 2px; }
   .field input { padding: 7px 12px; }

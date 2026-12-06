@@ -19,15 +19,46 @@
 }
 
 /* ================================================================
-   Shared page header — title + subtitle. Used by any page with a titled
-   header (RSVP, Travel) so they read identically.
+   Shared page type. Every content page (Story, Wedding Party, Schedule,
+   Travel, FAQ, Gifts, RSVP) takes its sizes from here, so the same kind of
+   text looks the same on every page. Change a size here, not on a page.
    ================================================================ */
+:root {
+  /* from the bottom of a page's header to the first thing under it */
+  --page-head-gap: 32px;
+  /* the small uppercase line above a heading: store, venue, role, year, phase */
+  --label-size: 12px;
+  --label-weight: 600;
+  --label-track: 0.28em;
+  /* card headings: big cards (Gifts, Travel, Story) and small ones (Wedding
+     Party, FAQ, the schedule's timeline) */
+  --card-title-size: 28px;
+  --card-title-sm-size: 22px;
+  /* the sentence or two under a card heading */
+  --card-text-size: 14px;
+  --card-text-lh: 1.6;
+  /* pill buttons: uppercase, tracked */
+  --button-size: 12px;
+  --button-track: 0.14em;
+  /* an icon beside a line of text or inside a button */
+  --icon-inline: 15px;
+  /* nothing on the site is set smaller than this */
+  --text-min: 12px;
+}
+
+/* ---- Page header: a title, and a one-line description under it ----
+   A page that fits the screen sits vertically centred; one that doesn't
+   starts just below the navbar and scrolls (each page's ::before/::after
+   spacers grow, down to a minimum of --content-top / --scene-bottom).
+   Pages stack their content with flex `gap` and declare that gap as
+   --stack-gap, so the header still ends exactly --page-head-gap above what
+   follows it, whatever gap the page uses between its other sections. */
 .page-head {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin: 0 auto 36px;
+  margin: 0 auto calc(var(--page-head-gap) - var(--stack-gap, 0px));
   max-width: 680px;
 }
 
@@ -39,6 +70,7 @@
   line-height: 1.1;
   color: var(--ink-blue);
   letter-spacing: -0.014em;
+  white-space: nowrap;
 }
 
 .page-sub {
@@ -49,10 +81,34 @@
   line-height: 1.6;
   color: var(--text-soft);
   max-width: 52ch;
+  text-wrap: balance;   /* even lines, never one word left on its own */
 }
 
+/* A heading partway down a page: "Where to Stay", "A Few of Our Favourites". */
+.section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 40px;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  color: var(--ink-blue);
+  text-align: center;
+}
+
+/* Titles stay on one line at any phone width: they scale with the viewport,
+   sized so the longest ("Gifts & Good Wishes") still has ~7% to spare. Above
+   ~590px this is the full 56px. */
+@media (max-width: 1200px) {
+  .page-title { font-size: clamp(26px, 9.5vw, 56px); }
+}
+@media (max-width: 700px) {
+  .section-title { font-size: 32px; }
+}
+@media (max-width: 640px) {
+  :root { --card-title-size: 24px; }
+}
 @media (max-width: 520px) {
-  .page-head { margin-bottom: 22px; }
-  .page-title { font-size: 44px; }
-  .page-sub { margin-top: 10px; font-size: 13px; }
+  :root { --page-head-gap: 24px; }
+  .page-sub { margin-top: 10px; font-size: var(--card-text-size); }
 }

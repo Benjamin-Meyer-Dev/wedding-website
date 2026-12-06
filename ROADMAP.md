@@ -80,4 +80,7 @@ any hardcoded content needs to move behind auth. For most weddings: leave as-is.
 - Since `0010_drop_registry_purchases.sql`: `registry_purchases` no longer exists.
   The Gifts page only links out to registries hosted elsewhere (Amazon etc.),
   which track purchases themselves, so no registry data is stored in Supabase.
+- Since `0011_menu_dietary_prefs.sql`: `rsvps.meal_choice` is beef / chicken / pasta,
+  and dietary checkboxes live in `rsvps.dietary_prefs` (text array). Run it
+  before deploying the matching RSVP page, or saves fail.
 - The only billing surface is Supabase; no Storage / Edge Functions / Realtime in use.

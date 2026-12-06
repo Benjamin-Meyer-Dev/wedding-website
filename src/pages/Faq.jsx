@@ -9,13 +9,13 @@ import './Faq.css'
 const FAQS = [
   { icon: 'time', q: 'When should I arrive?', a: 'Be seated by 1:30 PM. The ceremony begins at 2:00 PM sharp.' },
   { icon: 'wear', q: 'What is the dress code?', a: 'We’d love for you to dress in church-friendly cocktail attire. Our wonderful wedding party will be dressed in blue on our special day!' },
-  { icon: 'parking', q: 'Is there parking, or should we arrange a ride/shuttle?', a: 'There is parking at both the church and Rebel Creek. Feel free to leave your car at Rebel Creek overnight and hop on our shuttle to the Delta Hotel Waterloo. See the Travel page for details.' },
+  { icon: 'parking', q: 'Is there parking, or should we arrange a ride/shuttle?', a: 'There is parking at both the church and Rebel Creek. Feel free to leave your car at Rebel Creek overnight and hop on our shuttle to the Delta Hotels Waterloo. See the Travel page for details.' },
   // TODO(couple): the shuttle's departure time and pickup spot are deliberately
   // left out rather than guessed — same rule as the blank hotel fields in
   // Travel.jsx. Add them here (and to the Travel page, which has no shuttle
   // section yet even though two answers point guests at it) once they're set.
-  { icon: 'shuttle', q: 'How do we get back to the hotel?', a: 'Our shuttle runs from Rebel Creek to the Delta Hotel Waterloo at the end of the night. Leave your car at the club overnight and pick it up in the morning.' },
-  { icon: 'hotel', q: 'Is there a hotel block?', a: 'Yes! We have a hotel block at the Delta Hotel Waterloo. See the Travel page for the link and booking info.' },
+  { icon: 'shuttle', q: 'How do we get back to the hotel?', a: 'Our shuttle runs from Rebel Creek to the Delta Hotels Waterloo at the end of the night. Leave your car at the club overnight and pick it up in the morning.' },
+  { icon: 'hotel', q: 'Is there a hotel block?', a: 'Yes! We have a hotel block at the Delta Hotels Waterloo. See the Travel page for the link and booking info.' },
   { icon: 'kids', q: 'Are kids invited?', a: 'As much as we love your little ones, we’ve decided to keep our wedding an adults-only celebration. Thanks for understanding!' },
   { icon: 'plusOne', q: 'Can I bring a plus-one?', a: 'To help us keep things intimate, we’re only able to accommodate the guests named on your invitation. Thank you for understanding!' },
   { icon: 'bar', q: 'Will there be an open bar?', a: 'Yes! Cocktails, wine, and a full bar until last call at 11:30 PM.' },
@@ -40,6 +40,9 @@ export default function Faq() {
       <div className="faq-inner">
         <header className="page-head faq-head">
           <h1 className="page-title rev" style={{ '--rd': '70ms' }}>Flip for Answers</h1>
+          <p className="page-sub rev" style={{ '--rd': '110ms' }}>
+            Everything from the dress code to the drive home.
+          </p>
         </header>
 
         <ul className="faq-grid">

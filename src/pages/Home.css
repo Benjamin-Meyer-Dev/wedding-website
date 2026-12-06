@@ -200,7 +200,7 @@
 .hcd-lbl {
   font-family: var(--font-ui);
   font-weight: 500;
-  font-size: 11px;
+  font-size: var(--text-min);
   letter-spacing: 0.3em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -342,7 +342,7 @@
   }
   .hcd-item { gap: 3px; }
   .hcd-num { font-size: clamp(20px, 5vw, 34px); }
-  .hcd-lbl { font-size: 9px; letter-spacing: 0.24em; }
+  .hcd-lbl { font-size: var(--text-min); letter-spacing: 0.24em; }
 }
 
 /* Phones: a full-width square floor (~360px) plus the text bands would make a
@@ -396,8 +396,8 @@
   .home-name { font-size: clamp(22px, 4.6vw, 32px); }
   .home-amp > span { font-size: clamp(16px, 3.4vw, 24px); }
   .home-rule { width: 72px; margin-top: 6px; }
-  .home-date { font-size: 11px; letter-spacing: 0.2em; }
+  .home-date { font-size: var(--text-min); letter-spacing: 0.2em; }
   .home-countdown { margin-top: 6px; }
   .hcd-num { font-size: clamp(18px, 3.4vw, 28px); }
-  .hcd-lbl { font-size: 8px; letter-spacing: 0.2em; }
+  .hcd-lbl { font-size: var(--text-min); letter-spacing: 0.2em; }
 }

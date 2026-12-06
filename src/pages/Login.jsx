@@ -91,13 +91,14 @@ export default function Login() {
 
       <article className="login-card glass">
         <header className="login-card-head">
-          <p className="login-tag rev-fall" style={{ '--rd': '130ms' }}>Save the Date</p>
+          {/* the spans become two lines beside the monogram on phones */}
+          <p className="login-tag rev-fall" style={{ '--rd': '130ms' }}><span>Save the</span> <span>Date</span></p>
           <h1 className="login-mono rev-pop" style={{ '--rd': '190ms' }}>
             <span>E</span>
             <span className="amp">&amp;</span>
             <span>B</span>
           </h1>
-          <p className="login-date rev" style={{ '--rd': '280ms' }}>29 May 2027</p>
+          <p className="login-date rev" style={{ '--rd': '280ms' }}><span>29 May</span> <span>2027</span></p>
         </header>
 
         <div className="login-rule rev-grow" style={{ '--rd': '340ms' }} />

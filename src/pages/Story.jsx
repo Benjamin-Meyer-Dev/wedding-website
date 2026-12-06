@@ -53,20 +53,22 @@ const PHOTO_SIZES = {
 
 // One entry per year, 2016 through 2027. `title` is optional - a year with none
 // still renders as a dated slot on the timeline, ready to fill in. Add a `text`
-// field to any entry to show a description under its title.
+// field to any entry to show a description under its title. The photo's file
+// name is the title, unless the entry gives a different one as `file`.
 const STORY = [
-  { date: '2016', title: 'First Met', photo: photo('First Met') },
-  { date: '2017', title: 'Started Dating', photo: photo('Started Dating') },
-  { date: '2018', title: 'Prom', photo: photo('Prom') },
-  { date: '2019', title: 'Helicopter Ride', photo: photo('Helicopter Ride') },
-  { date: '2020', title: 'Mexico', photo: photo('Mexico') },
-  { date: '2021', title: 'Uncle And Aunt', photo: photo('Uncle And Aunt') },
-  { date: '2022', title: 'Egypt', photo: photo('Egypt') },
-  { date: '2023', title: 'Alberta', photo: photo('Alberta') },
-  { date: '2024', title: 'Disney', photo: photo('Disney') },
-  { date: '2025', title: 'Proposal', photo: photo('Proposal') },
-  { date: '2026', title: 'Stag & Doe', photo: photo('Stag & Doe') },
-  { date: '2027', title: '', photo: '' },
+  { date: '2016', title: 'First Met', text: 'Where it all started.', photo: photo('First Met') },
+  { date: '2017', title: 'Started Dating', text: 'And just like that, it was us.', photo: photo('Started Dating') },
+  { date: '2018', title: 'Prom', text: 'A night to remember.', photo: photo('Prom') },
+  { date: '2019', title: 'Helicopter Ride', text: 'Taking life to new heights.', photo: photo('Helicopter Ride') },
+  { date: '2020', title: 'Mexico', text: 'Our first big adventure.', photo: photo('Mexico') },
+  { date: '2021', title: 'Uncle and Aunt', text: 'Promoted to Auntie & Uncle.', file: 'Uncle And Aunt', photo: photo('Uncle And Aunt') },
+  { date: '2022', title: 'Egypt', text: 'A whole new world to explore.', photo: photo('Egypt') },
+  { date: '2023', title: 'Alberta', text: 'Making memories out west.', photo: photo('Alberta') },
+  { date: '2024', title: 'Disney', text: 'A little bit of magic.', photo: photo('Disney') },
+  { date: '2025', title: 'Proposal', text: 'The easiest yes.', photo: photo('Proposal') },
+  { date: '2026', title: 'Stag & Doe', text: 'One big celebration before the big day.', photo: photo('Stag & Doe') },
+  // A Wedding.jpg dropped into src/assets shows up here on its own.
+  { date: '2027', title: 'Wedding', text: 'The beginning of forever.', photo: photo('Wedding') },
 ]
 
 // The collage at the foot of the page is whatever sits in src/assets/gallery -
@@ -848,7 +850,7 @@ function Favourites({ photos, sizes }) {
     <section className="story-fav">
       <div className="story-fav-stage" ref={stageRef}>
         <div className="story-fav-pin" ref={pinRef}>
-          <h2 className="story-gallery-title rev-fade" style={{ '--rd': '120ms' }}>A Few of Our Favourites</h2>
+          <h2 className="section-title rev-fade" style={{ '--rd': '120ms' }}>A Few of Our Favourites</h2>
           <div className="story-fav-table rev-fade" ref={tableRef} style={{ '--rd': '220ms' }}>
             {photos.map((src, i) => (
               <div
@@ -1103,10 +1105,16 @@ export default function Story() {
       <div className="story-inner">
         <header className="page-head story-head">
           <h1 className="page-title rev" style={{ '--rd': '70ms' }}>Once Upon a Time</h1>
+          <p className="page-sub rev" style={{ '--rd': '110ms' }}>
+            The moments, big and small, that brought us to this day.
+          </p>
         </header>
 
         <div className="story-timeline">
-          {STORY.map((s, i) => (
+          {STORY.map((s, i) => {
+            const file = s.file ?? s.title
+            const size = PHOTO_SIZES[file]
+            return (
             <article
               className={`story-item${i % 2 ? ' story-item--right' : ''} rev-fade`}
               style={{ '--rd': `${180 + i * 50}ms`, '--i': `${i}`, '--n': `${STORY.length}` }}
@@ -1124,13 +1132,13 @@ export default function Story() {
                 {s.photo
                   ? <img
                       src={s.photo}
-                      srcSet={photoSrcSet(s.title, PHOTO_SIZES[s.title]?.[0])}
+                      srcSet={photoSrcSet(file, size?.[0])}
                       sizes={PHOTO_DISPLAY_WIDTHS}
                       alt={s.title || s.date}
                       decoding="async"
                       draggable={false}
-                      className={PHOTO_SIZES[s.title] ? 'is-sized' : undefined}
-                      style={PHOTO_SIZES[s.title] ? { '--ar': PHOTO_SIZES[s.title][0] / PHOTO_SIZES[s.title][1] } : undefined}
+                      className={size ? 'is-sized' : undefined}
+                      style={size ? { '--ar': size[0] / size[1] } : undefined}
                     />
                   : <Camera aria-hidden="true" />}
               </figure>
@@ -1141,7 +1149,8 @@ export default function Story() {
                 {s.text && <p className="story-text">{s.text}</p>}
               </div>
             </article>
-          ))}
+            )
+          })}
         </div>
 
         <Favourites photos={GALLERY_CELLS} sizes={GALLERY_CELL_SIZES} />

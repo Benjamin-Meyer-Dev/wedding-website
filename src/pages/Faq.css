@@ -33,12 +33,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  --stack-gap: 24px;   /* read by .page-head (App.css) to keep the shared header gap */
+  gap: var(--stack-gap);
 }
 .faq-head { text-align: center; }
-/* The .faq-inner gap already separates header and grid, so drop the extra
-   .page-head bottom margin (compound selector to outrank App.css's .page-head). */
-.page-head.faq-head { margin-bottom: 0; }
 
 /* ---------------- Flip-card deck ---------------- */
 .faq-grid {
@@ -145,7 +143,7 @@
 .faq-q {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 22px;
+  font-size: var(--card-title-sm-size);  /* shared token, App.css */
   line-height: 1.15;
   color: var(--ink-blue);
   letter-spacing: -0.01em;
@@ -160,7 +158,7 @@
 .faq-hint {
   font-family: var(--font-ui);
   font-weight: 600;
-  font-size: 9px;
+  font-size: var(--text-min);
   letter-spacing: 0.22em;
   text-transform: uppercase;
 }

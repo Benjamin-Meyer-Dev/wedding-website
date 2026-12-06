@@ -122,6 +122,9 @@ export default function WeddingParty() {
       <div className="party-inner">
         <header className="page-head party-head">
           <h1 className="page-title rev" style={{ '--rd': '70ms' }}>By Our Sides</h1>
+          <p className="page-sub rev" style={{ '--rd': '110ms' }}>
+            The family and friends standing with us on the big day.
+          </p>
         </header>
 
         <div className="party-sides" ref={sidesRef}>

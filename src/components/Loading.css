@@ -146,8 +146,8 @@
 
 @media (max-width: 520px) {
   .loading-mark { gap: 16px; }
-  .lm-tag { font-size: 10px; letter-spacing: 0.4em; }
+  .lm-tag { font-size: var(--text-min); letter-spacing: 0.4em; }
   .lm-names { gap: 10px; font-size: 104px; }
-  .lm-date { font-size: 11px; letter-spacing: 0.34em; }
+  .lm-date { font-size: var(--text-min); letter-spacing: 0.34em; }
   .lm-rule { width: 92px; }
 }

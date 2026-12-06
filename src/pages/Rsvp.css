@@ -1,26 +1,26 @@
 /* Compound `.scene.rsvp` to outrank base `.scene` regardless of CSS import order. */
 .scene.rsvp {
-  /* `safe center` centres the card when it fits (short declining card) but falls
-     back to flex-start when it overflows (tall accepting card) — so the top stays
-     reachable and the scene scrolls from the top. This OVERRIDES the inherited
-     `.scene { justify-content: center }`, which has no `safe` fallback and would
-     clip the card's top above the scroll origin (the mobile "can't scroll up" bug). */
+  /* Same layout as every other page: two growing spacers (::before/::after)
+     centre the page vertically while it fits; once a tall accepting card
+     overflows they shrink to their minimums (navbar clearance on top,
+     --scene-bottom below) and the scene scrolls from the top. justify-content
+     must be flex-start, not the inherited `.scene { justify-content: center }`,
+     which would push a tall card's top above the scroll origin where it can't
+     be reached (the mobile "can't scroll up" bug). */
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: safe center;
+  justify-content: flex-start;
   overflow-y: auto;            /* graceful scroll only if a guest's card is very tall */
   scrollbar-gutter: stable both-edges; /* keep header centred whether or not it scrolls */
-  padding: var(--content-top) 32px 0;
+  padding: 0 32px;
 }
-/* The bottom gap is a real flex item rather than the scene's padding-bottom,
-   matching how every other scene ends (see the note on .scene.travel): a scroll
+/* Both gaps are real flex items rather than the scene's padding: a scroll
    container's padding-bottom is not reliably painted at the scroll end on
-   mobile Safari, and this page does scroll on short screens. `flex: 0 0` (no
-   grow) makes it a fixed gap rather than one of the centring spacers, and it
-   replaces an equal padding-bottom, so the layout above is unchanged —
-   removing the padding grows the content box by exactly the spacer's height. */
-.scene.rsvp::after { content: ''; flex: 0 0 var(--scene-bottom); }
+   mobile Safari (see the note on .scene.travel), and this page does scroll on
+   short screens. */
+.scene.rsvp::before { content: ''; flex: 1 1 0; min-height: var(--content-top); }
+.scene.rsvp::after { content: ''; flex: 1 1 0; min-height: var(--scene-bottom); }
 .rsvp::-webkit-scrollbar { width: 6px; }
 
 .rsvp-inner {
@@ -28,12 +28,13 @@
   z-index: 1;
   width: 100%;
   max-width: 1200px;
-  margin: 0 auto; /* horizontal centring; vertical centring is the scene's safe center */
+  margin: 0 auto; /* horizontal centring */
   flex-shrink: 0; /* keep natural height so a tall card overflows and the scene scrolls (vs shrinking to fit and clipping) */
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 11px;
+  --stack-gap: 11px;   /* read by .page-head (App.css) to keep the shared header gap */
+  gap: var(--stack-gap);
 }
 
 /* ---------------- Card grid ---------------- */
@@ -234,9 +235,9 @@
 .rsvp-field-lbl {
   font-family: var(--font-ui);
   font-style: normal;
-  font-weight: 500;
-  font-size: 10px;
-  letter-spacing: 0.32em;
+  font-weight: var(--label-weight);   /* the shared label tokens, App.css */
+  font-size: var(--label-size);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
   color: var(--accent);
   display: block;
@@ -303,6 +304,17 @@
   transform-origin: center;
   transition: transform 480ms cubic-bezier(.33, 1, .68, 1),
               filter 480ms cubic-bezier(.33, 1, .68, 1);
+  /* centres the placeholder icon when there's no photo */
+  display: grid;
+  place-items: center;
+}
+/* No photo yet: a utensils icon on the tinted panel, the same size as the
+   placeholder icons on the Story and Travel pages. */
+.rsvp-meal-image svg {
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+  opacity: 0.55;
 }
 
 /* Veil keeps a subtle bottom gradient on the image for depth, but no
@@ -473,7 +485,7 @@
   border: 1px solid var(--rule-soft);
   border-radius: 12px;
   padding: 12px 14px;
-  resize: vertical;
+  resize: none;   /* fixed size: no drag handle in the corner */
   min-height: 76px;
   transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
 }
@@ -484,6 +496,107 @@
   border-color: var(--accent);
   background: rgba(255, 255, 255, 0.95);
   box-shadow: 0 0 0 3px rgba(58, 111, 149, 0.18);
+}
+
+/* ---------------- Dietary checkboxes ---------------- */
+/* Each option is a label holding a real checkbox (visually hidden but still
+   focusable and announced), so a tap anywhere on the tile toggles it. */
+.rsvp-diet {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;   /* fieldsets default to min-content width, which would stop the grid narrowing */
+  container-type: inline-size;
+}
+.rsvp-diet-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.rsvp-diet-opt {
+  position: relative;  /* holds the hidden checkbox */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid var(--rule-soft);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px -22px rgba(21, 50, 74, 0.4);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 220ms ease,
+              box-shadow 260ms ease,
+              transform 260ms cubic-bezier(.33, 1, .68, 1);
+}
+.rsvp-diet-opt:active { transform: scale(0.98); transition-duration: 120ms; }
+.rsvp-diet-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.rsvp-diet-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--rule);
+  background: #ffffff;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  transition: background 200ms ease, border-color 200ms ease;
+}
+.rsvp-diet-box svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0;
+  transform: scale(0.5) rotate(-20deg);
+  transition: opacity 160ms ease, transform 320ms cubic-bezier(.33, 1, .68, 1);
+}
+.rsvp-diet-lbl {
+  min-width: 0;
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--text);
+  transition: color 200ms ease;
+}
+@media (hover: hover) {
+  .rsvp-diet-opt:hover {
+    border-color: var(--rule);
+    box-shadow: 0 16px 30px -20px rgba(21, 50, 74, 0.45);
+  }
+}
+.rsvp-diet-opt:has(.rsvp-diet-input:focus-visible) {
+  border-color: var(--accent);
+  outline: 2px solid rgba(58, 111, 149, 0.4);
+  outline-offset: 2px;
+}
+/* ticked: after the hover rule so it wins at equal specificity */
+.rsvp-diet-opt.is-on {
+  border-color: var(--accent);
+  box-shadow: 0 14px 30px -18px rgba(58, 111, 149, 0.55), 0 0 0 1px rgba(58, 111, 149, 0.25);
+}
+.rsvp-diet-opt.is-on .rsvp-diet-box { background: var(--accent); border-color: var(--accent); }
+.rsvp-diet-opt.is-on .rsvp-diet-box svg { opacity: 1; transform: scale(1) rotate(0); }
+.rsvp-diet-opt.is-on .rsvp-diet-lbl { color: var(--ink-blue); }
+
+/* Sized by the card, not the screen. Below ~600px four across leaves
+   "Gluten-free" no room, so the boxes go two by two; on the narrowest phones
+   they tighten up so each label still fits on one line. */
+@container (max-width: 600px) {
+  .rsvp-diet-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@container (max-width: 300px) {
+  .rsvp-diet-opt { gap: 8px; padding: 11px 10px; }
+  .rsvp-diet-lbl { font-size: 12.5px; }
 }
 
 /* ---------------- Status ---------------- */
@@ -518,22 +631,14 @@
 @media (max-width: 1200px) {
   /* Use `.scene.rsvp` (0,2,0) so this beats the base `.scene.rsvp` padding —
      a plain `.rsvp` (0,1,0) loses and the desktop 32px padding sticks. */
-  /* Vertically centred with the same grow-spacer pattern as the other scenes
-     (see .scene.faq) rather than `safe center`, which older iOS Safari drops —
-     falling back to the inherited unsafe centre that clips a tall accepting
-     card above the scroll origin. When the card fits, the spacers split the
-     slack; once it overflows they collapse to navbar clearance on top and
-     --scene-bottom below, and the scene scrolls from the top. */
-  .scene.rsvp { padding: 0 16px; justify-content: flex-start; }
-  .scene.rsvp::before { content: ''; flex: 1 1 0; min-height: var(--content-top); }
-  .scene.rsvp::after { flex: 1 1 0; min-height: var(--scene-bottom); }
+  .scene.rsvp { padding: 0 16px; }
   /* (the arrows move INSIDE the card head on mobile — see the end-of-file
      block. A `.rsvp-nav { display:none }` here is dead anyway: the later base
      `.rsvp-nav { display:grid }` outranks it at equal specificity.) */
   .rsvp-list { gap: 18px; }
   .rsvp-card { padding: 28px 22px; gap: 22px; }
   .rsvp-name { font-size: clamp(26px, 7%, 36px); }
-  .rsvp-pill { padding: 13px 20px; font-size: 11px; letter-spacing: 0.20em; flex: 1 1 calc(50% - 6px); justify-content: center; }
+  .rsvp-pill { padding: 13px 20px; font-size: var(--text-min); letter-spacing: 0.20em; flex: 1 1 calc(50% - 6px); justify-content: center; }
   .rsvp-meal-grid { gap: 8px; }
   .rsvp-meal-tile { flex: 0 0 calc(50% - 4px); min-width: 0; max-width: none; }
   .rsvp-meal-lbl { font-size: 19px; }
@@ -598,7 +703,7 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
-    font-size: 11.5px;
+    font-size: var(--text-min);
     line-height: 1.35;
     color: var(--text-soft);
     max-height: none;
@@ -617,21 +722,13 @@
   .rsvp-meal-image, .rsvp-meal-veil { width: 84px; height: 84px; }
   .rsvp-meal-text { padding: 12px 14px; }
   .rsvp-meal-lbl { font-size: 15px; }
-  .rsvp-meal-desc { font-size: 10.5px; }
+  .rsvp-meal-desc { font-size: var(--text-min); }
 }
 
 /* ============================================================
    Storybook scene — header + guest stepper
    ============================================================ */
-.rsvp-head { text-align: center; }
-.rsvp-sub {
-  margin: 12px 0 0;
-  font-family: var(--font-ui);
-  font-weight: 400;
-  font-size: 14.5px;
-  letter-spacing: 0.04em;
-  color: var(--text-soft);
-}
+/* (the header is the shared .page-head / .page-title / .page-sub, App.css) */
 
 .rsvp-deck {
   display: flex;
@@ -734,11 +831,11 @@
 .rsvp-count {
   white-space: nowrap;
   font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 9.5px;
-  letter-spacing: 0.3em;
+  font-weight: var(--label-weight);   /* the shared label tokens, App.css */
+  font-size: var(--label-size);
+  letter-spacing: var(--label-track);
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--accent);
 }
 
 /* meals: an equal-cell grid — every tile gets the same width (1fr columns)
@@ -747,7 +844,7 @@
    to override the standalone-page tile layouts. */
 .rsvp-deck .rsvp-meal-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   grid-auto-rows: 1fr;
   gap: 8px;
   width: 100%;
@@ -763,29 +860,30 @@
   flex-direction: column;
   grid-template-columns: none;
 }
+/* three tiles across are wide, so the photo gets more height than a thin strip */
 .rsvp-deck .rsvp-meal-image {
   position: relative;
   inset: auto;
   width: 100%;
-  height: 100px;
+  height: 130px;
   border-radius: 0;
 }
 .rsvp-deck .rsvp-meal-veil {
   width: 100%;
-  height: 100px;
+  height: 130px;
   background: linear-gradient(180deg, rgba(21, 50, 74, 0) 58%, rgba(21, 50, 74, 0.2) 100%);
 }
 /* top-aligned on desktop: 1fr rows stretch tiles to the tallest, so centered
    text would float mid-card on shorter descriptions */
-.rsvp-deck .rsvp-meal-text { padding: 8px 11px; gap: 3px; align-items: flex-start; justify-content: flex-start; }
-.rsvp-deck .rsvp-meal-lbl { font-size: 17px; }
+.rsvp-deck .rsvp-meal-text { padding: 12px 14px 14px; gap: 5px; align-items: flex-start; justify-content: flex-start; }
+.rsvp-deck .rsvp-meal-lbl { font-size: var(--card-title-sm-size); }
 /* the description lives on every tile (no hover needed — works on touch) and
-   is never clamped — tiles grow to fit, and the flex row keeps them equal */
+   is never clamped — tiles grow to fit, and the 1fr rows keep them equal */
 .rsvp-deck .rsvp-meal-desc {
   display: block;
   overflow: visible;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: var(--card-text-size);
+  line-height: var(--card-text-lh);
 }
 /* the gap separates the meal grid from the dietary-notes field below it */
 .rsvp-deck .rsvp-extras-inner { gap: 22px; padding-top: 10px; }
@@ -855,7 +953,7 @@
   border-radius: 999px;
   font-family: var(--font-ui);
   font-weight: 600;
-  font-size: 11px;
+  font-size: var(--button-size);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -865,8 +963,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 .rsvp-toggle-opt svg {
-  width: 16px;
-  height: 16px;
+  width: var(--icon-inline);
+  height: var(--icon-inline);
   transition: transform 220ms cubic-bezier(.33, 1, .68, 1);
 }
 .rsvp-toggle-opt:hover { color: var(--ink-blue); }
@@ -956,7 +1054,7 @@
   margin: 0;
   font-family: var(--font-ui);
   font-weight: 500;
-  font-size: 11px;
+  font-size: var(--text-min);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -992,20 +1090,20 @@
   }
   .rsvp-nav.rsvp-nav--card svg { width: 20px; height: 20px; }
   /* Mobile/narrow: one card per row — picture on the left, title +
-     description on the right. Fixed height keeps every card identical and
-     fits the full 3-line description without clamping. */
+     description on the right. Each card is at least 116px tall and grows
+     when a description needs more lines; the picture stretches to match. */
   .rsvp-deck .rsvp-meal-grid { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
   .rsvp-deck .rsvp-meal-tile {
     width: 100%;
     max-width: none;
     display: grid;
     grid-template-columns: 96px 1fr;
-    height: 116px;
-    min-height: 0;
+    height: auto;
+    min-height: 116px;
   }
   .rsvp-deck .rsvp-meal-image {
     width: 96px;
-    height: 100%;
+    height: auto;
     min-height: 0;
     border-radius: 14px 0 0 14px;
   }
@@ -1016,11 +1114,10 @@
       rgba(21, 50, 74, 0) 50%,
       rgba(21, 50, 74, 0.18) 100%);
   }
-  .rsvp-deck .rsvp-meal-text { padding: 10px 14px; justify-content: center; }
-  .rsvp-deck .rsvp-meal-lbl { font-size: 16px; }
+  .rsvp-deck .rsvp-meal-text { padding: 12px 16px; justify-content: center; }
   /* display:block beats the standalone-page 2-line clamp (same media width,
      lower specificity) — the full description always shows */
-  .rsvp-deck .rsvp-meal-desc { display: block; overflow: visible; font-size: 11.5px; line-height: 1.4; }
+  .rsvp-deck .rsvp-meal-desc { display: block; overflow: visible; }
 }
 
 /* The one-row card head (tablets) gains the two in-card arrows — tighten the

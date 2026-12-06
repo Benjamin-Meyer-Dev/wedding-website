@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Clock as IconClock, MapPin as IconPin, Car as IconCar, Navigation as IconNav,
-  Hotel as IconHotel, ExternalLink as IconExt, ArrowRight as IconArrow,
+  ExternalLink as IconExt, ArrowRight as IconArrow,
 } from 'lucide-react'
 import './Travel.css'
 import { isLiteMotion } from '../lib/Motion.js'
@@ -147,7 +147,7 @@ function Stay() {
       <article className="tv-venue tv-venue--stay glass rev-fade" style={{ '--rd': '580ms' }}>
         <MapPanel venue={HOTEL} delay={1460} />
         <div className="tv-info">
-          <span className="tv-phase"><IconHotel />Hotel Block</span>
+          <span className="tv-phase">{HOTEL.label}</span>
           <h2 className="tv-name">{HOTEL.name}</h2>
           {HOTEL.note && <p className="tv-note">{HOTEL.note}</p>}
           {terms && <p className="tv-time"><IconClock />{terms}</p>}
@@ -219,10 +219,11 @@ export default function Travel() {
   return (
     <section className="scene travel">
       <div className="travel-inner">
-        <header className="travel-head">
-          {/* carries travel-section-title too, so the page title and the two
-              section titles below are one and the same treatment */}
-          <h1 className="page-title travel-section-title rev" style={{ '--rd': '100ms' }}>Getting There</h1>
+        <header className="page-head travel-head">
+          <h1 className="page-title rev" style={{ '--rd': '70ms' }}>Getting There</h1>
+          <p className="page-sub rev" style={{ '--rd': '110ms' }}>
+            Where to be, where to stay, and how to get between them.
+          </p>
         </header>
 
         <section className="travel-section">
@@ -234,12 +235,12 @@ export default function Travel() {
         </section>
 
         <section className="travel-section">
-          <h2 className="travel-section-title rev" style={{ '--rd': '540ms' }}>Where to Stay</h2>
+          <h2 className="section-title rev" style={{ '--rd': '540ms' }}>Where to Stay</h2>
           <Stay />
         </section>
 
         <section className="travel-section">
-          <h2 className="travel-section-title rev" style={{ '--rd': '660ms' }}>Drive Times</h2>
+          <h2 className="section-title rev" style={{ '--rd': '660ms' }}>Drive Times</h2>
           <Routes />
         </section>
       </div>
