@@ -261,6 +261,17 @@
 .story-fav-print:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .story-fav-print img { display: block; width: 100%; height: auto; border-radius: 4px; }
 
+/* The print whose photo is up in the lightbox (Story.jsx sets data-lifted). It
+   is off the table while the photo is up. On a fly-back it reappears at 70% of
+   lb-close, when the photo is all but on top of it and starting to fade, so
+   the photo fades off onto the real print. Keep the duration in step with
+   .story-lb-photo--closing. */
+.story-fav-print[data-lifted='up'] { visibility: hidden; }
+.story-fav-print[data-lifted='landing'] { animation: fav-land 380ms both; }
+@keyframes fav-land {
+  0%, 70% { visibility: hidden; }
+}
+
 /* The stand-in tiles have no photo to take their height from, so --fav-ratio
    (from Story.jsx, which deals them the mix of shapes real photos come in)
    stands in for one. Sized and rounded exactly like an <img> would be, so the
@@ -312,17 +323,27 @@
 
 /* The title (the shared .section-title, App.css) rides inside the pin rather
    than scrolling away above it, so the section stays labelled the whole time
-   the stack is opening. */
+   the stack is opening. It starts down just above the stack and Story.jsx
+   lifts it to the top of the pin on scroll frames, so there's no screenful of
+   empty table between the title and the photos before they spread. */
+.story-fav-title { will-change: transform; }
 
 /* ---------------- Lightbox ----------------
    Portalled to <body>, so it clears the scene's overflow and the app's.
-   The photo with its count underneath, centred, and no buttons: a click on
-   either side of the photo steps through them (Story.jsx). */
+   The photo is centred, its count is pinned to the foot of the screen, and
+   there are no buttons. With a mouse, a click on either side of the photo
+   steps through them; on a touch screen a tap closes and a swipe steps
+   (Story.jsx). */
 .story-lightbox {
   --lb-pad: 28px;
   /* The least room the photo leaves either side - kept clear as somewhere to
      click, or a wide photo on a laptop would leave nowhere to step from. */
   --lb-side: 94px;
+  /* Kept clear at the foot of the screen for the count, and again at the top
+     so the photo stays centred. --lb-count-at is how far up from the bottom
+     the count sits. */
+  --lb-foot: calc(60px + env(safe-area-inset-bottom, 0px));
+  --lb-count-at: calc(22px + env(safe-area-inset-bottom, 0px));
   position: fixed;
   inset: 0;
   z-index: 50; /* over the navbar (30), under the page-transition curtain (70) */
@@ -330,10 +351,6 @@
   align-items: center;
   justify-content: center;
   padding: var(--lb-pad);
-  /* No backdrop-filter: at 86% opacity the blur is invisible, but it still
-     re-blurred the whole screen every frame over the drifting orbs. */
-  background: rgba(21, 50, 74, 0.86);
-  animation: page-fade 200ms ease both;
   /* How far a photo travels as it slides in or out. It fades on the way, so it
      doesn't need to clear the screen to read as gone - and on a wide monitor a
      full-width trip in under half a second is a lurch, not a slide. */
@@ -348,12 +365,25 @@
   -webkit-user-select: none;
 }
 .story-lightbox:focus { outline: none; }
+/* The backdrop is a layer of its own rather than the lightbox's background, so
+   it can fade in and out on its own while the photo stays solid, flying out
+   of its print and back. z-index -2 puts it under the cursor halves below,
+   which are under the photo. */
+.story-lb-veil {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  /* No backdrop-filter: at 86% opacity the blur is invisible, but it still
+     re-blurred the whole screen every frame over the drifting orbs. */
+  background: rgba(21, 50, 74, 0.86);
+  animation: page-fade 320ms ease both;
+}
 /* A click either side of the photo steps through them (Story.jsx splits the
    screen down the middle), so each half of the backdrop wears a round arrow
    cursor saying which way it goes. These halves are only here for the cursor:
    a click on one lands on the lightbox itself. z-index -1 keeps them under the
    photo - the lightbox's own z-index makes it the stacking context, so they
-   still sit over its background. */
+   still sit over the veil. */
 .story-lightbox::before,
 .story-lightbox::after {
   content: '';
@@ -372,25 +402,24 @@
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='rgba(21,50,74,0.6)' stroke='white' stroke-opacity='0.6'/%3E%3Cpath d='M13.5 10.5 19 16l-5.5 5.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, e-resize;
 }
 .story-lb-frame {
-  /* Clicks anywhere in the frame but the photo - the count, the gap above it -
-     go through to the arrow halves behind, cursor and all. */
+  /* Clicks anywhere in the frame but the photo go through to the arrow halves
+     behind, cursor and all. */
   pointer-events: none;
   margin: 0;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
 }
 /* Sized by the photo on show. While a slide runs, the one leaving is laid over
-   it, centred, without taking up room of its own - so the frame and the count
-   don't jump about when the two photos are different shapes. */
+   it, centred, without taking up room of its own - so the frame doesn't jump
+   about when the two photos are different shapes. */
 .story-lb-stage { position: relative; }
 .story-lb-photo {
   display: block;
   max-width: min(calc(100vw - 2 * var(--lb-side)), 1080px);
-  /* Less the count line and its gap, so photo and count fit together. */
-  max-height: calc(84vh - 30px);
+  /* Clear of the count at the foot, and of as much again at the top. dvh
+     second so it wins where supported: on a phone 100vh counts the browser
+     bars too, and a tall photo ran under them. */
+  max-height: calc(100vh - 2 * var(--lb-foot));
+  max-height: calc(100dvh - 2 * var(--lb-foot));
   width: auto;
   height: auto;
   padding: 10px;
@@ -406,6 +435,44 @@
   transition: transform 320ms var(--lb-ease);
 }
 .story-lb-photo[data-drag] { transition: none; }
+
+/* Opening and closing. The photo grows out of its print on the table - from
+   the print's spot, size and tilt, which Story.jsx measures into --zx, --zy,
+   --zr and --zs - and on closing flies back down onto it, starting from
+   wherever it was (--close-t / --close-o) and fading off onto the real print
+   over the last stretch (see fav-land). When there's no print on screen to
+   use, the is-fade versions fade and scale in place instead. The transition
+   is off: the animation owns the movement. */
+.story-lb-photo--opening,
+.story-lb-photo--closing { transition: none; }
+.story-lb-photo--opening { animation: lb-open 420ms var(--lb-ease) both; }
+.story-lb-photo--opening.is-fade { animation-name: lb-open-fade; }
+.story-lb-photo--closing { animation: lb-close 380ms var(--lb-ease) both; }
+.story-lb-photo--closing.is-fade { animation-name: lb-close-fade; }
+/* The same three functions at both ends, so each one eases on its own - the
+   tilt comes out as a turn rather than a skew. */
+@keyframes lb-open {
+  from { transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs)); }
+  to { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+}
+@keyframes lb-open-fade {
+  from { transform: scale(.94); opacity: 0; }
+}
+@keyframes lb-close {
+  from { transform: var(--close-t, none); opacity: var(--close-o, 1); }
+  70% { opacity: 1; }
+  to { transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs)); opacity: 0; }
+}
+@keyframes lb-close-fade {
+  from { transform: var(--close-t, none); opacity: var(--close-o, 1); }
+  to { transform: scale(.94); opacity: 0; }
+}
+/* The backdrop and the count fade out with the photo. */
+.story-lightbox[data-phase='closing'] .story-lb-veil,
+.story-lightbox[data-phase='closing'] .story-lb-count { animation: lb-fade-out 380ms ease both; }
+@keyframes lb-fade-out {
+  to { opacity: 0; }
+}
 
 /* A slide: the photo on show leaves against --dir while the next comes in
    along it. Each starts from --from / --from-o when Story.jsx has one - where a
@@ -432,19 +499,34 @@
   from { transform: translateX(var(--from, calc(var(--dir) * var(--lb-slide)))); opacity: var(--from-o, 0); }
   to { transform: none; opacity: 1; }
 }
+/* Pinned to the foot of the screen rather than hung under the photo, so it
+   stays put while photos of different shapes slide past. Positioned against
+   the lightbox (fixed), as nothing between them is positioned. */
 .story-lb-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--lb-count-at);
+  margin: 0;
+  text-align: center;
   font-family: var(--font-ui);
   font-size: 12px;
   line-height: 16px;
   letter-spacing: 0.16em;
   color: rgba(255, 255, 255, 0.8);
   font-variant-numeric: lining-nums tabular-nums;
+  animation: page-fade 320ms ease both;
 }
 
-/* Touch screens swipe between photos, so the photo takes nearly the whole
-   width - a tap above or below it still steps. */
+/* Touch screens step by swiping and close with a tap, so there's no need to
+   keep room beside the photo to click: it takes nearly the whole width. */
 @media (pointer: coarse) {
-  .story-lightbox { --lb-pad: 16px; --lb-side: 16px; }
+  .story-lightbox {
+    --lb-pad: 16px;
+    --lb-side: 16px;
+    --lb-foot: calc(48px + env(safe-area-inset-bottom, 0px));
+    --lb-count-at: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* Deliberately NOT gated on `prefers-reduced-motion`. An earlier version showed
