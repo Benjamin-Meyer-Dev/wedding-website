@@ -56,6 +56,28 @@
      scenes spend it as their ::after spacer's min-height, the rest as
      padding-bottom — see each page's scene rule. */
   --scene-bottom: 16px;
+  /* One "design pixel" — see the laptop tier just below. A plain 1px except
+     on desktop windows shorter than the one the layout was drawn on. */
+  --dp: 1px;
+}
+
+/* ---- Laptop screens ----
+   The desktop layout was drawn in a ~950px-tall browser window (a 1080p
+   monitor). A laptop's is far shorter: ~730px on a 1080p panel at 125%
+   scaling, ~635px at 1366×768, ~590px on a 1080p panel at 150%. Fixed px
+   tuned for 950 ran off those screens: the schedule's timeline fell below the
+   fold, the homepage names dwarfed the photo beside them, and every page
+   header ate a third of the height.
+   So the sizes that have to share the height — display headings, the big
+   cards and photos, the gaps between them — are written as
+   calc(N * var(--dp)): exactly N px on a 950px-tall window, shrinking in
+   proportion below that, down to 60% (a 570px window; below that Scene.css's
+   short tier scrolls instead). Body copy, labels and buttons stay at their
+   real sizes, so a laptop never makes anything harder to read.
+   Desktop only: under 1201px the mobile layouts take over with their own
+   sizes, and --dp stays 1px there. */
+@media (min-width: 1201px) {
+  :root { --dp: clamp(0.6px, calc(100vh / 950), 1px); }
 }
 
 /* Mobile navbar sits higher (see .topbar @media); keep --nav-top in sync. */

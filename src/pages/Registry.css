@@ -87,12 +87,13 @@
   position: relative;
   /* The art is the only flexible part of the page, so on short desktop screens
      it gives up height to keep everything on one screen: navbar clearance, the
-     header (~126px), two 34px gaps, the card details (~212px), the footnote
-     (~40px) and the --scene-bottom gap come to ~462px. 230px is the ceiling;
-     below 160px the page scrolls instead. dvh second so it wins where
+     header and the gap under it (~50px of description plus its --dp title and
+     gap, App.css), the 34px gap above the footnote, the card details
+     (~212px), the footnote (~40px) and the --scene-bottom gap. 230px is the
+     ceiling; below 160px the page scrolls instead. dvh second so it wins where
      supported (100vh overstates the height behind a mobile URL bar). */
-  height: clamp(160px, calc(100vh - var(--content-top) - 462px), 230px);
-  height: clamp(160px, calc(100dvh - var(--content-top) - 462px), 230px);
+  height: clamp(160px, calc(100vh - var(--content-top) - 356px - 108 * var(--dp)), 230px);
+  height: clamp(160px, calc(100dvh - var(--content-top) - 356px - 108 * var(--dp)), 230px);
   overflow: hidden;
   display: grid;
   place-items: center;

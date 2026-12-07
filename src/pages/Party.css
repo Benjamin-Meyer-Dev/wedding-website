@@ -18,6 +18,8 @@
      its top offset from it — the two used to carry the same number separately,
      which is a pair that silently drifts apart the next time one is changed. */
   --party-title-size: 32px;
+  /* Diameter of the portrait circles; the size tiers at the bottom change it. */
+  --party-photo-size: 88px;
 }
 .scene.party::before,
 .scene.party::after { content: ''; flex: 1 1 0; }
@@ -130,10 +132,11 @@
 /* ---------------- People (one uniform card for everyone) ---------------- */
 .party-people {
   width: 100%;
-  /* Card width. The blurb sits in `card - 126px` (18px padding x2 + 74px photo +
-     16px gap). 660px would run ~77 characters at the 15px type — too long — so
-     the wide-screen tier below grows the photo to 96px, pulling the measure
-     back to ~79 characters. Width is filled without stretching the line. */
+  /* Card width. The blurb sits in `card - 140px` (18px padding x2 + 88px photo +
+     16px gap). The wide-screen tier below grows the photo to 112px, which also
+     keeps the measure in check on the widest cards. Width is filled without
+     stretching the line. A card with two circles (the ring bearer) gives its
+     blurb less room; its blurb is short enough to take it. */
   max-width: 660px;
   display: grid;
   /* equal rows: every card in the column stretches to match the tallest one
@@ -145,7 +148,8 @@
 .party-person {
   position: relative;  /* containing block for the two shadow layers below */
   display: grid;
-  grid-template-columns: 74px 1fr;
+  /* `auto`: the photo column is as wide as the circles in it, one or two */
+  grid-template-columns: auto 1fr;
   gap: 16px;
   align-items: center;
   width: 100%;
@@ -209,11 +213,17 @@
 }
 
 /* ---------------- Photo (uniform circle) ---------------- */
+/* Holds a card's circle(s) and anchors the role badge to the bottom-right of
+   the group, so a badge sits in the same place whether there are one or two. */
+.party-photos {
+  position: relative;
+  display: flex;
+}
 .party-photo {
   position: relative;
   margin: 0;
-  width: 74px;
-  height: 74px;
+  width: var(--party-photo-size);
+  height: var(--party-photo-size);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -223,9 +233,8 @@
   background-position: center;
   box-shadow: 0 12px 24px -14px rgba(21, 50, 74, 0.5);
 }
-/* direct child only: the role badge's icon sits inside .party-photo too, and
-   the 1400px size-up below used to blow it up to 38px */
-.party-photo > svg { width: 30px; height: 30px; opacity: 0.85; }
+/* direct child only, so a nested icon never picks up the placeholder size */
+.party-photo > svg { width: 34px; height: 34px; opacity: 0.85; }
 .party-photo.tone-0 { background-image: linear-gradient(150deg, var(--accent-soft), var(--accent)); }
 .party-photo.tone-1 { background-image: linear-gradient(150deg, var(--accent), var(--accent-deep)); }
 .party-photo.tone-2 { background-image: linear-gradient(150deg, var(--accent-deep), var(--party-deep)); }
@@ -240,6 +249,14 @@
 @media (-webkit-min-device-pixel-ratio: 1.5), (min-resolution: 1.5dppx) {
   .party-photo.party-photo--img { background-image: var(--photo-2x); }
 }
+/* A second circle tucks under-and-over the first, the way an avatar pair does.
+   The card-coloured ring cuts a clean gap where it overlaps the photo before
+   it; outside the overlap it matches the card, so it doesn't show. */
+.party-photo + .party-photo {
+  margin-left: calc(var(--party-photo-size) * -0.28);
+  box-shadow: 0 0 0 3px var(--party-card), 0 12px 24px -14px rgba(21, 50, 74, 0.5);
+}
+
 /* lead photo gets an accent ring — another small accent, no size change */
 .party-person--lead .party-photo {
   box-shadow: 0 0 0 2px var(--accent), 0 12px 24px -14px rgba(var(--party-glow-rgb), 0.5);
@@ -309,9 +326,8 @@
    (mirrors the big-desktop tier in login.css). This is what keeps the blurb's
    line length in check while the card fills more of the page. */
 @media (min-width: 1400px) {
-  .party-person { grid-template-columns: 96px 1fr; }
-  .party-photo { width: 96px; height: 96px; }
-  .party-photo > svg { width: 38px; height: 38px; }
+  .scene.party { --party-photo-size: 112px; }
+  .party-photo > svg { width: 44px; height: 44px; }
 }
 
 @media (max-width: 1200px) {
@@ -346,7 +362,6 @@
 }
 
 @media (max-width: 520px) {
-  .scene.party { padding-left: 20px; padding-right: 20px; }
-  .party-person { padding: 14px 14px; gap: 13px; grid-template-columns: 64px 1fr; }
-  .party-photo { width: 64px; height: 64px; }
+  .scene.party { padding-left: 20px; padding-right: 20px; --party-photo-size: 74px; }
+  .party-person { padding: 14px 14px; gap: 13px; }
 }

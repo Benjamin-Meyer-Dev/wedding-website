@@ -93,15 +93,15 @@
   width: 100%;
   /* The map is the only flexible part of a venue card, so it takes whatever
      height is left once everything else in the first screen is accounted for:
-     navbar clearance, the title (~62px) and its one-line description (~39px),
-     the 32px header gap, the details panel (~214px) and the --scene-bottom
-     gap. That keeps the whole first row of cards on screen without scrolling;
+     navbar clearance, the header (~25px of description plus its --dp title
+     and gap, App.css), the details panel (~214px) and the --scene-bottom gap.
+     That keeps the whole first row of cards on screen without scrolling;
      340px is the old fixed size, kept as the ceiling, and the 180px floor is
      where a shorter map stops being useful (the page scrolls past that
      instead). dvh second so it wins where supported: 100vh overstates the
      height behind a mobile URL bar. */
-  height: clamp(180px, calc(100vh - var(--content-top) - 372px), 340px);
-  height: clamp(180px, calc(100dvh - var(--content-top) - 372px), 340px);
+  height: clamp(180px, calc(100vh - var(--content-top) - 255px - 108 * var(--dp)), 340px);
+  height: clamp(180px, calc(100dvh - var(--content-top) - 255px - 108 * var(--dp)), 340px);
   overflow: hidden;
   background: var(--powder-deep);
   border-bottom: 1px solid var(--glass-border);

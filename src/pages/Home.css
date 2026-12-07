@@ -68,7 +68,7 @@
   height: 100%;
   aspect-ratio: 1068 / 1600;
   overflow: hidden;
-  transform: translateX(-50px); /* nudge the whole framed portrait left */
+  transform: translateX(calc(-50 * var(--dp))); /* nudge the whole framed portrait left */
   /* Full dome, proportional so it holds at any frame size (mirrors
      .login-frame): 50% horizontal radii meet at the centre, 33.4% vertical
      ≈ half the width at the frame's fixed 1068/1600 aspect. */
@@ -92,6 +92,10 @@
 }
 
 /* ---------- Copy column ---------- */
+/* The copy is sized in --dp (Global.css), so on a laptop it shrinks along
+   with the portrait beside it, which already tracks the viewport height. In
+   fixed px the 100px names kept their full size beside a photo cut to ~60%,
+   and the pair stopped reading as one composition. */
 /* Group wrappers for the title block (tag + names + rule) and the date +
    countdown. Pure pass-throughs on desktop; the mobile block below turns
    them into frosted panels over the full-bleed photo. */
@@ -100,7 +104,8 @@
 
 .home-copy {
   position: relative;
-  flex: 0 1 540px;
+  /* never narrower than the date line, which stays full size */
+  flex: 0 1 max(400px, calc(540 * var(--dp)));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -118,7 +123,7 @@
 }
 .home-name {
   display: block;
-  font-size: 100px;
+  font-size: calc(100 * var(--dp));
   line-height: 0.9;
   /* line-height < 1 makes the box shorter than the glyphs, and the rev-mask
      reveal leaves a permanent clip-path: inset(0 0 0 0) (fill: both) that would
@@ -129,27 +134,27 @@
 }
 .home-amp {
   display: block;
-  margin: 2px 0 2px 54px;
+  margin: 2px 0 2px calc(54 * var(--dp));
   line-height: 0.8;
 }
 .home-amp > span {
   display: inline-block;
   font-family: var(--font-amp);
   font-style: italic;
-  font-size: 78px;
+  font-size: calc(78 * var(--dp));
   color: var(--accent);
 }
 
 .home-rule {
-  width: 110px;
+  width: calc(110 * var(--dp));
   height: 2px;
-  margin: 19px 0 0;
+  margin: calc(19 * var(--dp)) 0 0;
   background: linear-gradient(90deg, var(--accent), transparent);
   border-radius: 2px;
 }
 
 .home-date {
-  margin: 14px 0 0;
+  margin: calc(14 * var(--dp)) 0 0;
   font-family: var(--font-ui);
   font-weight: 400;
   font-size: 15px;
@@ -160,11 +165,12 @@
 
 /* ---------- Countdown (inline, no card) ---------- */
 .home-countdown {
-  margin-top: 24px;
+  --cd-gap: calc(30 * var(--dp)); /* the separators below sit half of it out */
+  margin-top: calc(24 * var(--dp));
   display: flex;
-  gap: 30px;
+  gap: var(--cd-gap);
   width: 100%;
-  max-width: 500px;
+  max-width: calc(500 * var(--dp));
 }
 /* Equal, fixed-width columns so a skinnier "1" or thicker "8" never resizes a
    section (Playfair has no tabular figures, so the box width can't depend on
@@ -182,7 +188,7 @@
 .hcd-item:not(:last-child)::after {
   content: '';
   position: absolute;
-  right: calc(var(--cd-gap, 30px) / -2);
+  right: calc(var(--cd-gap) / -2);
   top: 14%;
   bottom: 14%;
   width: 1px;
@@ -192,7 +198,7 @@
 .hcd-num {
   font-family: var(--font-display);
   font-weight: 500;
-  font-size: 48px;
+  font-size: calc(48 * var(--dp));
   line-height: 1;
   color: var(--ink-blue);
   font-variant-numeric: lining-nums tabular-nums;

@@ -18,7 +18,8 @@ const photo = (key) => (key && PHOTOS[key]) || ''
 // same size as everyone else. `BadgeIcon` puts a small icon badge on the
 // photo (leads, flower girl, ring bearer). A `photo` naming a file that isn't
 // there falls back to the placeholder icon, so the build never breaks on a
-// portrait that hasn't been added yet.
+// portrait that hasn't been added yet. A card shared by two people takes a list
+// of photos, and an empty entry is a blank circle until its photo is added.
 const HER_SIDE = {
   key: 'her',
   label: 'Her Side',
@@ -28,7 +29,7 @@ const HER_SIDE = {
     { role: 'Bridesmaid', name: 'Evelyn Ysselstein', blurb: 'Sunset swims, paddle board partner, and a lifelong battle over who finishes the book first.', photo: 'Evelyn' },
     { role: 'Bridesmaid', name: 'Melissa Hannus', blurb: 'Loyal friend, adventure partner, and only slightly obsessed with her dog.', photo: 'Melissa' },
     { role: 'Bridesmaid', name: 'Cassidy Shortt', blurb: 'The reason my bookshelf is full and my coffee budget is empty.', photo: 'Cassidy' },
-    { role: 'Ring Bearer', name: 'Kathleen Box', blurb: 'Entrusted with the most important delivery of the day.', photo: 'Kathleen', BadgeIcon: Gem },
+    { role: 'Ring Bearer', name: 'Kathleen and Eleanor Box', blurb: 'Entrusted with the most important delivery of the day.', photo: ['Kathleen', ''], BadgeIcon: Gem },
   ],
 }
 
@@ -45,21 +46,30 @@ const HIS_SIDE = {
   ],
 }
 
+function Photo({ name, tone }) {
+  const src = photo(name)
+  const src2x = photo(`${name}-2x`) || src
+  return (
+    <figure
+      className={`party-photo tone-${tone}${src ? ' party-photo--img' : ''}`}
+      style={src ? { '--photo': `url(${src})`, '--photo-2x': `url(${src2x})` } : undefined}
+    >
+      {!src && <User aria-hidden="true" />}
+    </figure>
+  )
+}
+
 function Person({ person, tone, delay }) {
-  const src = photo(person.photo)
-  const src2x = photo(`${person.photo}-2x`) || src
+  const photos = [].concat(person.photo)
   return (
     <article
       className={`party-person${person.lead ? ' party-person--lead' : ''} rev-fade`}
       style={{ '--rd': `${delay}ms` }}
     >
-      <figure
-        className={`party-photo tone-${tone}${src ? ' party-photo--img' : ''}`}
-        style={src ? { '--photo': `url(${src})`, '--photo-2x': `url(${src2x})` } : undefined}
-      >
-        {!src && <User aria-hidden="true" />}
+      <div className="party-photos">
+        {photos.map((name, i) => <Photo key={i} name={name} tone={(tone + i) % 3} />)}
         {person.BadgeIcon && <span className="party-badge" aria-hidden="true"><person.BadgeIcon /></span>}
-      </figure>
+      </div>
       <div className="party-person-body">
         <span className="party-role">{person.role}</span>
         <h3 className="party-name">{person.name}</h3>

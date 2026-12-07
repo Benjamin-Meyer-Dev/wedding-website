@@ -25,7 +25,7 @@
    ================================================================ */
 :root {
   /* from the bottom of a page's header to the first thing under it */
-  --page-head-gap: 32px;
+  --page-head-gap: calc(32 * var(--dp));
   /* the small uppercase line above a heading: store, venue, role, year, phase */
   --label-size: 12px;
   --label-weight: 600;
@@ -66,7 +66,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 56px;
+  font-size: calc(56 * var(--dp));   /* --dp: shrinks on laptop screens (Global.css) */
   line-height: 1.1;
   color: var(--ink-blue);
   letter-spacing: -0.014em;
@@ -74,7 +74,7 @@
 }
 
 .page-sub {
-  margin: 14px 0 0;
+  margin: calc(14 * var(--dp)) 0 0;
   font-family: var(--font-ui);
   font-weight: 400;
   font-size: 15.5px;
@@ -89,7 +89,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 40px;
+  font-size: calc(40 * var(--dp));
   line-height: 1.15;
   letter-spacing: -0.012em;
   color: var(--ink-blue);

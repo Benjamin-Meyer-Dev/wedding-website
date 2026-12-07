@@ -309,12 +309,52 @@
   place-items: center;
 }
 /* No photo yet: a utensils icon on the tinted panel, the same size as the
-   placeholder icons on the Story and Travel pages. */
-.rsvp-meal-image svg {
+   placeholder icons on the Story and Travel pages. Direct child only, so it
+   doesn't reach the zoom badge's icon below. */
+.rsvp-meal-image > svg {
   width: 40px;
   height: 40px;
   color: var(--accent);
   opacity: 0.55;
+}
+
+/* A real photo blows up in the lightbox when clicked (Rsvp.jsx; the rest of
+   the tile still picks the meal), so it wears a zoom cursor and a small
+   magnifier badge in its corner - the badge is what tells a touch screen,
+   which has no cursor. */
+.rsvp-meal-tile.has-image .rsvp-meal-image { cursor: zoom-in; }
+.rsvp-meal-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(21, 50, 74, 0.55);
+  color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(21, 50, 74, 0.6);
+  pointer-events: none; /* the click belongs to the photo under it */
+  transition: background 220ms ease, transform 220ms cubic-bezier(.33, 1, .68, 1);
+}
+.rsvp-meal-zoom svg { width: 15px; height: 15px; }
+@media (hover: hover) {
+  .rsvp-meal-image:hover .rsvp-meal-zoom { background: rgba(21, 50, 74, 0.78); transform: scale(1.1); }
+}
+
+/* The tile's photo while it's up in the lightbox (Lightbox.jsx sets
+   data-lifted): off the tile, veil and all, so it looks picked up rather than
+   copied. On the way back it reappears at 70% of the close, as the photo
+   fades onto it - the same timing as the Story prints' fav-land. Keep the
+   380ms in step with .lb-photo--closing (Lightbox.css). */
+.rsvp-meal-image[data-lifted='up'],
+.rsvp-meal-image[data-lifted='up'] + .rsvp-meal-veil { visibility: hidden; }
+.rsvp-meal-image[data-lifted='landing'],
+.rsvp-meal-image[data-lifted='landing'] + .rsvp-meal-veil { animation: meal-land 380ms both; }
+@keyframes meal-land {
+  0%, 70% { visibility: hidden; }
 }
 
 /* Veil keeps a subtle bottom gradient on the image for depth, but no
@@ -865,12 +905,12 @@
   position: relative;
   inset: auto;
   width: 100%;
-  height: 130px;
+  height: 170px;
   border-radius: 0;
 }
 .rsvp-deck .rsvp-meal-veil {
   width: 100%;
-  height: 130px;
+  height: 170px;
   background: linear-gradient(180deg, rgba(21, 50, 74, 0) 58%, rgba(21, 50, 74, 0.2) 100%);
 }
 /* top-aligned on desktop: 1fr rows stretch tiles to the tallest, so centered
@@ -1103,25 +1143,26 @@
   }
   .rsvp-nav.rsvp-nav--card svg { width: 20px; height: 20px; }
   /* Mobile/narrow: one card per row — picture on the left, title +
-     description on the right. Each card is at least 116px tall and grows
-     when a description needs more lines; the picture stretches to match. */
+     description on the right. Each card is at least 124px tall (the picture
+     at least square) and grows when a description needs more lines; the
+     picture stretches to match. */
   .rsvp-deck .rsvp-meal-grid { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
   .rsvp-deck .rsvp-meal-tile {
     width: 100%;
     max-width: none;
     display: grid;
-    grid-template-columns: 96px 1fr;
+    grid-template-columns: 124px 1fr;
     height: auto;
-    min-height: 116px;
+    min-height: 124px;
   }
   .rsvp-deck .rsvp-meal-image {
-    width: 96px;
+    width: 124px;
     height: auto;
     min-height: 0;
     border-radius: 14px 0 0 14px;
   }
   .rsvp-deck .rsvp-meal-veil {
-    width: 96px;
+    width: 124px;
     height: 100%;
     background: linear-gradient(90deg,
       rgba(21, 50, 74, 0) 50%,

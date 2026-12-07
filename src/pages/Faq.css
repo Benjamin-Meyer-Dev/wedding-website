@@ -49,7 +49,7 @@
      1/--faq-cols share of the row, so the cards keep the same width as the
      full rows above them. */
   --faq-cols: 3;
-  --faq-gap: 20px;
+  --faq-gap: calc(20 * var(--dp));
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -64,8 +64,12 @@
 .faq-card {
   width: 100%;
   /* Was 210px, which left 6px of slack under the longest question — enough to
-     clip it the moment Playfair falls back to a wider serif. */
-  height: 240px;
+     clip it the moment Playfair falls back to a wider serif.
+     In --dp (Global.css) so a laptop shows as much of the deck as a desktop
+     does. The type inside stays full size; the icon and padding shrink to make
+     room, and the floor keeps the longest answer (parking, five lines on the
+     back) clear of the edge on the shortest laptop screens. */
+  height: max(160px, calc(240 * var(--dp)));
   padding: 0;
   border: 0;
   background: transparent;
@@ -99,7 +103,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 24px;
+  padding: calc(24 * var(--dp));
   text-align: center;
   border-radius: 20px;
   overflow: hidden;
@@ -125,8 +129,8 @@
 
 .faq-num {
   flex: none;
-  width: 70px;
-  height: 70px;
+  width: calc(70 * var(--dp));
+  height: calc(70 * var(--dp));
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -136,7 +140,7 @@
   font-weight: 400;
   transition: transform .4s cubic-bezier(.33, 1, .68, 1), background .3s ease, color .3s ease;
 }
-.faq-num svg { width: 32px; height: 32px; }
+.faq-num svg { width: calc(32 * var(--dp)); height: calc(32 * var(--dp)); }
 @media (hover: hover) {
   .faq-card:hover .faq-num { transform: scale(1.08) rotate(-4deg); background: var(--accent); color: #fff; }
 }

@@ -1,33 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check as IconCheck, X as IconX, ChevronLeft, ChevronRight, Utensils } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check as IconCheck, X as IconX, ChevronLeft, ChevronRight, Utensils, ZoomIn } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 import { useHousehold } from '../lib/HouseholdContext.jsx'
+import Lightbox from '../components/Lightbox.jsx'
 import './Rsvp.css'
+import beefImg from '../assets/Beef.jpg'
+import chickenImg from '../assets/Chicken.jpg'
+import pastaImg from '../assets/Pasta.jpg'
 
-// TODO(couple): no meal photos yet, so every tile shows a placeholder (a
-// tinted panel with a utensils icon). To add one, put the photo in src/assets,
-// import it at the top (e.g. `import beefImg from '../assets/Beef.jpg'`) and
-// set it as that meal's `image:`. Also confirm each dish's description.
+// Each meal's photo lives in src/assets and is imported at the top. A meal
+// with `image: null` shows a placeholder (a tinted panel with a utensils icon)
+// instead, and is left out of the lightbox.
 const MEAL_OPTIONS = [
   {
     value: 'beef',
     label: 'Beef',
-    desc: 'Slow-braised short rib with red-wine reduction and creamy parmesan polenta.',
-    image: null,
+    desc: 'Beef tenderloin with wild mushroom demi.',
+    image: beefImg,
   },
   {
     value: 'chicken',
     label: 'Chicken',
-    desc: 'Pan-roasted breast with thyme jus, charred lemon, and seasonal vegetables.',
-    image: null,
+    desc: 'Pan-roasted chicken supreme with garlic cream.',
+    image: chickenImg,
   },
   {
     value: 'pasta',
     label: 'Pasta',
-    desc: 'Penne with roasted tomato, fresh basil, and shaved parmesan.',
-    image: null,
+    desc: 'Tri-colour cheese tortellini with spinach, roasted tomatoes, garlic, and pesto cream.',
+    image: pastaImg,
   },
 ]
+
+// The meals that have a photo, in menu order: what the lightbox steps through.
+const MEAL_PHOTOS = MEAL_OPTIONS.filter((o) => o.image)
+const MEAL_PHOTO_SRCS = MEAL_PHOTOS.map((o) => o.image)
 
 // Dietary checkboxes, independent of the main: a guest can tick any number.
 // Stored as an array in rsvps.dietary_prefs, always in this order.
@@ -78,6 +85,20 @@ export default function Rsvp() {
   const [active, setActive] = useState(0)        // which guest the carousel is showing
   const [extrasAnimating, setExtrasAnimating] = useState(false)
   const swipeRef = useRef(null) // touch start {x, y} for swipe-to-change-card
+  // A meal photo blown up in the lightbox: whose card it was opened from (each
+  // guest has their own meal grid) and which photo is on show.
+  const [zoom, setZoom] = useState(null)
+  const mealGrids = useRef({}) // guest id -> that guest's .rsvp-meal-grid
+  const zoomGuest = zoom?.guest
+  // The tile photo the lightbox lifts photo `i` off, and puts it back on.
+  const mealPrintFor = useCallback((i) => {
+    const value = MEAL_PHOTOS[i]?.value
+    return mealGrids.current[zoomGuest]?.querySelector(`[data-meal="${value}"] .rsvp-meal-image`) ?? null
+  }, [zoomGuest])
+  const stepZoom = useCallback((d) => {
+    setZoom((z) => z && { ...z, index: (z.index + d + MEAL_PHOTOS.length) % MEAL_PHOTOS.length })
+  }, [])
+  const closeZoom = useCallback(() => setZoom(null), [])
   const viewportRef = useRef(null) // carousel viewport — height follows the active slide
 
   // Pin the viewport's height to the ACTIVE slide and keep it pinned as that
@@ -362,7 +383,12 @@ export default function Rsvp() {
                         <div className="rsvp-extras-inner">
                           <fieldset className="rsvp-meals">
                             <legend className="rsvp-field-lbl rsvp-menu-label">Choose a meal</legend>
-                            <div className="rsvp-meal-grid" role="radiogroup" aria-label={`${mm.first_name}'s meal choice`}>
+                            <div
+                              className="rsvp-meal-grid"
+                              role="radiogroup"
+                              aria-label={`${mm.first_name}'s meal choice`}
+                              ref={(el) => { mealGrids.current[mm.id] = el }}
+                            >
                               {MEAL_OPTIONS.map(({ value, label, desc, image }) => {
                                 const selected = d.meal_choice === value
                                 return (
@@ -372,13 +398,25 @@ export default function Rsvp() {
                                     role="radio"
                                     aria-checked={selected}
                                     className={`rsvp-meal-tile${selected ? ' is-on' : ''}${image ? ' has-image' : ''}`}
-                                    onClick={() => setField(mm.id, 'meal_choice', selected ? null : value)}
+                                    data-meal={value}
+                                    onClick={(e) => {
+                                      // A click on the photo blows it up; anywhere
+                                      // else on the tile picks the meal. The keyboard
+                                      // (Enter / Space) always picks.
+                                      if (image && e.target.closest('.rsvp-meal-image')) {
+                                        setZoom({ guest: mm.id, index: MEAL_PHOTOS.findIndex((o) => o.value === value) })
+                                        return
+                                      }
+                                      setField(mm.id, 'meal_choice', selected ? null : value)
+                                    }}
                                   >
                                     <span
                                       className="rsvp-meal-image"
                                       style={image ? { backgroundImage: `url(${image})` } : undefined}
                                     >
-                                      {!image && <Utensils aria-hidden="true" />}
+                                      {image
+                                        ? <span className="rsvp-meal-zoom" aria-hidden="true"><ZoomIn /></span>
+                                        : <Utensils aria-hidden="true" />}
                                     </span>
                                     <span className="rsvp-meal-veil" />
                                     <span className="rsvp-meal-text">
@@ -458,6 +496,19 @@ export default function Rsvp() {
           <span className="rsvp-savenote-text">{saveNote}</span>
         </p>
       </div>
+      {/* Out here, not beside the tile: React bubbles events out of a portal up
+          the component tree, so inside the deck a tap in the lightbox would
+          also reach the tile's click and the carousel's swipe. */}
+      {zoom && (
+        <Lightbox
+          photos={MEAL_PHOTO_SRCS}
+          index={zoom.index}
+          onClose={closeZoom}
+          onStep={stepZoom}
+          printFor={mealPrintFor}
+          crop
+        />
+      )}
     </section>
   )
 }

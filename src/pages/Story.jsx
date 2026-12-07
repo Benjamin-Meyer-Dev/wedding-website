@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Camera, ChevronDown } from 'lucide-react'
+import Lightbox from '../components/Lightbox.jsx'
 import './Story.css'
 
 // Milestone photos live in src/assets, named after the milestone. Keyed by
@@ -51,10 +51,10 @@ const PHOTO_SIZES = {
   'Stag & Doe': [1200, 1600],
 }
 
-// One entry per year, 2016 through 2027. `title` is optional - a year with none
-// still renders as a dated slot on the timeline, ready to fill in. Add a `text`
-// field to any entry to show a description under its title. The photo's file
-// name is the title, unless the entry gives a different one as `file`.
+// One entry per year, 2016 through 2027. Each milestone shows its date and its
+// one-line `text`. `title` isn't shown on the page: it names the milestone's
+// photo (unless the entry gives a different file name as `file`) and is the
+// photo's alt text.
 const STORY = [
   { date: '2016', title: 'First Met', text: 'Where it all started.', photo: photo('First Met') },
   { date: '2017', title: 'Started Dating', text: 'And just like that, it was us.', photo: photo('Started Dating') },
@@ -875,18 +875,6 @@ function Favourites({ photos, sizes }) {
     }
   }, [photos.length, sizes, queue, paint])
 
-  // Freeze the page behind the lightbox. The scene keeps its scroll position -
-  // `overflow: hidden` only stops the scrolling, and `scrollbar-gutter: stable`
-  // means losing the scrollbar doesn't shift the layout underneath.
-  useEffect(() => {
-    if (open < 0) return
-    const scene = stageRef.current?.closest('.scene')
-    if (!scene) return
-    const previous = scene.style.overflowY
-    scene.style.overflowY = 'hidden'
-    return () => { scene.style.overflowY = previous }
-  }, [open])
-
   const step = useCallback((d) => {
     setOpen((i) => (i < 0 ? i : (i + d + photos.length) % photos.length))
   }, [photos.length])
@@ -953,328 +941,6 @@ function Favourites({ photos, sizes }) {
   )
 }
 
-// How far a finger has to travel sideways, in px, before a drag counts as a
-// swipe to the next photo rather than a tap to close. Short of it, the photo
-// springs back to the middle.
-const SWIPE_MIN = 40
-// How far a press can wander before it's a drag rather than a tap. Which way
-// it has gone by then decides it: sideways picks the photo up, anything else
-// is left alone.
-const DRAG_SLOP = 8
-
-// Where a photo is right now - its slide offset and opacity, mid-animation or
-// under a finger - so the next movement can start from exactly there.
-function photoAt(el) {
-  if (!el) return null
-  const style = getComputedStyle(el)
-  return { x: new DOMMatrixReadOnly(style.transform).m41, o: parseFloat(style.opacity) }
-}
-
-// Where a print lies on screen: its centre, how wide its mount shows, and how
-// far it's turned. The size and turn come from the transform the spill wrote on
-// its slot and the hover lift on the print itself, multiplied together. null
-// when it's off screen (a tall table on a phone, stepped to a print far down
-// it), because there's nothing on screen to fly to.
-function printPose(print) {
-  if (!print?.parentElement) return null
-  const box = print.getBoundingClientRect()
-  if (!box.width) return null
-  const x = box.left + box.width / 2
-  const y = box.top + box.height / 2
-  if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return null
-  const m = new DOMMatrixReadOnly(getComputedStyle(print.parentElement).transform)
-    .multiply(new DOMMatrixReadOnly(getComputedStyle(print).transform))
-  return { x, y, w: print.offsetWidth * Math.hypot(m.a, m.b), r: (Math.atan2(m.b, m.a) * 180) / Math.PI }
-}
-
-// Rendered through a portal rather than in place: `.main` and the scene both
-// clip their overflow, and `.story-inner`'s entrance animation makes it a
-// containing block for anything fixed inside it.
-//
-// There are no buttons. With a mouse, a click on the photo closes it (the same
-// gesture that opened it), and a click anywhere else steps through the photos:
-// the previous one from the left half of the screen, the next from the right.
-// The arrow keys step too, and Escape closes. On a touch screen a tap anywhere
-// closes, and stepping is done by swiping sideways: the photo follows the
-// finger, and when let go it either slides on to the next photo or springs
-// back to the middle.
-//
-// Stepping slides: the photo on show leaves one way while the next comes in
-// from the other, both starting from wherever they are at that moment. That's
-// what lets a slide pick up from a drag, and a quick second press turn the
-// first slide round mid-way instead of jumping.
-//
-// Opening lifts the photo off its print on the table: it grows out of the
-// print's spot, straightening as it comes, while the backdrop fades in. Closing
-// flies it back onto the print for the photo on show at the time, which might
-// not be the one it was opened from. With no print on screen to use, it fades
-// and scales in and out instead.
-function Lightbox({ photos, index, onClose, onStep, printFor }) {
-  const dialogRef = useRef(null)
-  const stageRef = useRef(null)
-  // The photo on show - the one a drag moves.
-  const photoRef = useRef(null)
-  const drag = useRef(null)
-  const swiped = useRef(false)
-  // Whether the last press was a finger (or pen) rather than a mouse. A tap
-  // from one always closes.
-  const touch = useRef(false)
-  // The slide under way: which photo is leaving, which way, and where each of
-  // the two starts from. Back to null the moment it lands - a photo at rest
-  // carries no animation, which is what leaves it free to be dragged.
-  const [slide, setSlide] = useState(null)
-  // Opening and closing. `phase` runs start -> opening -> open -> closing.
-  // `start` is only the first render: nothing has been painted yet, and the
-  // photo has to be measured at rest before it can be sent back to the print
-  // it starts from. `pose` puts the photo over its print (null fades it
-  // instead), and `from` is where a close starts: wherever the photo had got
-  // to when it was called.
-  const [motion, setMotion] = useState({ phase: 'start', pose: null, from: null })
-  const { phase } = motion
-
-  // The offset, turn and scale that put the photo on show, as it sits at
-  // rest, exactly over print `i`, as the custom properties lb-open and
-  // lb-close read. The stage is measured rather than the photo: it is the
-  // photo's own box, without whatever transform the photo is part-way through.
-  // A photo that hasn't loaded yet has no size to scale from, so it fades.
-  const poseFor = useCallback((i) => {
-    const p = printPose(printFor(i))
-    const photo = photoRef.current
-    const stage = stageRef.current
-    if (!p || !photo?.naturalWidth || !stage) return null
-    const box = stage.getBoundingClientRect()
-    return {
-      '--zx': `${(p.x - box.left - box.width / 2).toFixed(1)}px`,
-      '--zy': `${(p.y - box.top - box.height / 2).toFixed(1)}px`,
-      '--zr': `${p.r.toFixed(2)}deg`,
-      '--zs': (p.w / photo.offsetWidth).toFixed(4),
-    }
-  }, [printFor])
-
-  // Measured before the first paint, so the photo's first frame is already on
-  // the print. Runs once: `index` here is the photo it was opened on.
-  useLayoutEffect(() => {
-    setMotion({ phase: 'opening', pose: poseFor(index), from: null })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Focus moves into the dialog once, on open.
-  useEffect(() => { dialogRef.current?.focus() }, [])
-
-  // The print under the photo on show is hidden while the photo is up, so the
-  // photo looks picked up off the table, not copied from it. On a fly-back it
-  // comes back just before the photo lands, so the photo can fade off onto
-  // the real print. The neighbours lying over its corners are then already
-  // in place, rather than popping back over it once the photo has gone.
-  // A layout effect, so the print is never shown or hidden a frame late.
-  const lift = phase !== 'closing' ? 'up' : motion.pose ? 'landing' : null
-  useLayoutEffect(() => {
-    const print = printFor(index)
-    if (!print || !lift) return
-    print.dataset.lifted = lift
-    return () => { delete print.dataset.lifted }
-  }, [index, lift, printFor])
-
-  const close = useCallback(() => {
-    if (phase === 'closing') return
-    drag.current = null
-    // Start from wherever the photo is right now - mid-slide, mid-drag, or
-    // still opening - including its turn and scale, not just its offset.
-    const photo = photoRef.current
-    let from = null
-    if (photo) {
-      const style = getComputedStyle(photo)
-      from = { '--close-t': style.transform, '--close-o': style.opacity }
-      photo.style.transform = ''
-      delete photo.dataset.drag
-    }
-    setSlide(null)
-    setMotion({ phase: 'closing', pose: poseFor(index), from })
-  }, [phase, index, poseFor])
-
-  // The close is finished when the photo's animation ends. This timer is a
-  // backstop in case that event never arrives, so the lightbox can't stay
-  // stuck on screen, frozen and ignoring input.
-  useEffect(() => {
-    if (phase !== 'closing') return
-    const t = setTimeout(onClose, 1000)
-    return () => clearTimeout(t)
-  }, [phase, onClose])
-
-  const go = useCallback((d) => {
-    const count = photos.length
-    if (count < 2 || phase === 'closing') return
-    // Stepping before the opening has finished cuts it short. The photo
-    // slides out from wherever it has got to.
-    if (phase !== 'open') setMotion((m) => ({ ...m, phase: 'open' }))
-    const current = photoRef.current
-    const next = (index + d + count) % count
-    // The photo coming in may still be on screen, leaving from a step a moment
-    // ago in the other direction. If so it turns round from where it is rather
-    // than starting again from the edge.
-    const back = slide && slide.out === next
-      ? photoAt(dialogRef.current?.querySelector('.story-lb-photo--out'))
-      : null
-    const from = photoAt(current) ?? { x: 0, o: 1 }
-    // Let go of a dragged photo. Its slide-out starts from the same offset in
-    // this same frame, so it doesn't move.
-    if (current) {
-      current.style.transform = ''
-      delete current.dataset.drag
-    }
-    setSlide({ out: index, dir: d, from, back })
-    onStep(d)
-  }, [index, photos.length, slide, phase, onStep])
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') close()
-      else if (e.key === 'ArrowLeft') go(-1)
-      else if (e.key === 'ArrowRight') go(1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [close, go])
-
-  // A drag that didn't make it to a swipe: back to the middle, eased by the
-  // transition in Story.css that data-drag was holding off.
-  const settle = () => {
-    drag.current = null
-    const el = photoRef.current
-    if (!el || el.dataset.drag == null) return
-    delete el.dataset.drag
-    el.style.transform = ''
-  }
-
-  const onPointerDown = (e) => {
-    touch.current = e.pointerType !== 'mouse'
-    // Reset here, not only in onClick: a touch that moved usually gets no
-    // click at all, which would leave the flag set to swallow the next tap.
-    swiped.current = false
-    // Drop any drag still held: a second finger means a pinch, not a swipe,
-    // and a mouse let go outside the window never sent its pointerup.
-    settle()
-    if (phase === 'closing' || !e.isPrimary || e.button !== 0) return
-    drag.current = { x: e.clientX, y: e.clientY, sideways: null, base: 0 }
-  }
-  const onPointerMove = (e) => {
-    const d = drag.current
-    if (!d || !e.isPrimary) return
-    const dx = e.clientX - d.x
-    const dy = e.clientY - d.y
-    if (d.sideways == null) {
-      if (dx * dx + dy * dy < DRAG_SLOP * DRAG_SLOP) return
-      // It moved, so whatever happens next, it wasn't a tap to close.
-      swiped.current = true
-      d.sideways = Math.abs(dx) > Math.abs(dy)
-      if (!d.sideways) return
-      // Picked up mid-slide (or mid-open): that animation ends here, and the
-      // photo carries on from wherever it had got to.
-      const el = photoRef.current
-      if (!el) return
-      d.base = photoAt(el).x
-      el.dataset.drag = ''
-      if (slide) setSlide(null)
-      if (phase === 'opening') setMotion((m) => ({ ...m, phase: 'open' }))
-    }
-    if (!d.sideways) return
-    const el = photoRef.current
-    if (el) el.style.transform = `translateX(${(d.base + dx).toFixed(1)}px)`
-  }
-  const onPointerUp = (e) => {
-    const d = drag.current
-    if (!d || !e.isPrimary) return
-    drag.current = null
-    if (!d.sideways) return
-    const dx = e.clientX - d.x
-    if (Math.abs(dx) >= SWIPE_MIN) go(dx < 0 ? 1 : -1)
-    else settle()
-  }
-  const onClick = (e) => {
-    if (phase === 'closing') return
-    if (swiped.current) { swiped.current = false; return }
-    if (touch.current || e.target.closest('.story-lb-photo')) close()
-    else go(e.clientX < window.innerWidth / 2 ? -1 : 1)
-  }
-
-  // The photo on show, plus the one leaving while a slide runs. Kept in index
-  // order so a photo that changes role keeps its place among the DOM nodes: a
-  // node React has to move gets its animation restarted, and can blank for a
-  // frame while it's put back.
-  const layers = [index]
-  if (slide && slide.out !== index) layers.push(slide.out)
-  layers.sort((a, b) => a - b)
-
-  // What the photo on show is doing, if anything: a slide wins over the
-  // opening it cut short; a close clears any slide.
-  const showing = slide ? ' story-lb-photo--in'
-    : phase === 'opening' || phase === 'closing'
-      ? ` story-lb-photo--${phase}${motion.pose ? '' : ' is-fade'}`
-      : ''
-
-  return createPortal(
-    <div
-      className="story-lightbox"
-      data-phase={phase}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Photo ${index + 1} of ${photos.length}`}
-      tabIndex={-1}
-      ref={dialogRef}
-      onClick={onClick}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={settle}
-      onPointerLeave={settle}
-    >
-      <div className="story-lb-veil" aria-hidden="true" />
-      <figure className="story-lb-frame">
-        <div className="story-lb-stage" ref={stageRef}>
-          {layers.map((i) => {
-            const leaving = i !== index
-            const start = leaving ? slide.from : slide?.back
-            return (
-              <img
-                key={i}
-                ref={leaving ? undefined : photoRef}
-                className={`story-lb-photo${leaving ? ' story-lb-photo--out' : showing}`}
-                src={photos[i]}
-                alt=""
-                aria-hidden={leaving || undefined}
-                draggable={false}
-                style={{
-                  ...(slide && {
-                    '--dir': slide.dir,
-                    '--from': start ? `${start.x}px` : undefined,
-                    '--from-o': start ? start.o : undefined,
-                  }),
-                  ...(!leaving && motion.pose),
-                  ...(!leaving && motion.from),
-                }}
-                // The incoming photo landing ends the slide. The outgoing one
-                // finishes at the same moment and goes with it. The opening and
-                // closing animations end their phases the same way.
-                onAnimationEnd={leaving ? undefined : (e) => {
-                  const name = e.animationName
-                  if (name === 'lb-in') setSlide(null)
-                  else if (name === 'lb-open' || name === 'lb-open-fade') {
-                    setMotion((m) => (m.phase === 'opening' ? { ...m, phase: 'open' } : m))
-                  } else if (name === 'lb-close' || name === 'lb-close-fade') onClose()
-                }}
-              />
-            )
-          })}
-        </div>
-        {/* Pinned to the foot of the screen (Story.css), not under the photo,
-            so it stays in one place while photos of different shapes slide
-            past. */}
-        <figcaption className="story-lb-count">{index + 1} / {photos.length}</figcaption>
-      </figure>
-    </div>,
-    document.body
-  )
-}
-
 export default function Story() {
   const ref = useRef(null)
   useEffect(() => { if (ref.current) ref.current.scrollTop = 0 }, [])
@@ -1285,7 +951,7 @@ export default function Story() {
         <header className="page-head story-head">
           <h1 className="page-title rev" style={{ '--rd': '70ms' }}>Once Upon a Time</h1>
           <p className="page-sub rev" style={{ '--rd': '110ms' }}>
-            The moments, big and small, that brought us to this day.
+            A favourite memory from each year together.
           </p>
         </header>
 
@@ -1324,7 +990,6 @@ export default function Story() {
               <span className="story-dot" aria-hidden="true" />
               <div className="story-content">
                 <span className="story-date">{s.date}</span>
-                {s.title && <h2 className="story-title">{s.title}</h2>}
                 {s.text && <p className="story-text">{s.text}</p>}
               </div>
             </article>
