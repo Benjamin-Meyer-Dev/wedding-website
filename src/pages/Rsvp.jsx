@@ -46,8 +46,8 @@ const DIETARY_OPTIONS = [
 ]
 
 // Pasta is the only meat-free main, so ticking either of these picks it for
-// the guest. Only on the tick itself: the guest can still change the meal
-// afterwards, and unticking leaves whatever meal is chosen alone.
+// the guest, and picking a meat main unticks them. Only on the action itself:
+// unticking a pref or deselecting a meal leaves the other side alone.
 const MEAT_FREE_PREFS = new Set(['vegetarian', 'vegan'])
 const MEAT_FREE_MEAL = 'pasta'
 
@@ -56,7 +56,7 @@ const MEAL_VALUES = new Set(MEAL_OPTIONS.map((o) => o.value))
 const MAX_NOTES = 500
 
 // Known values only, in DIETARY_OPTIONS order. One fixed order means two
-// selections can be compared with a plain join (see isDirty).
+// selections can be compared with a plain join (see sameAnswer).
 function cleanPrefs(value) {
   const picked = new Set(Array.isArray(value) ? value : [])
   return DIETARY_OPTIONS.filter((o) => picked.has(o.value)).map((o) => o.value)
@@ -80,14 +80,51 @@ function emptyDraft() {
   return { attending: null, meal_choice: null, dietary_prefs: [], dietary_notes: '' }
 }
 
+const SAVE_DELAY_MS = 600 // autosave this long after the last change
+const RETRY_MS = 5000     // and again this often while a save keeps failing
+
+function sameAnswer(a, b) {
+  return a.attending === b.attending
+    && a.meal_choice === b.meal_choice
+    && a.dietary_prefs.join() === b.dietary_prefs.join()
+    && (a.dietary_notes ?? '') === (b.dietary_notes ?? '')
+}
+
+// The guests whose draft differs from what the database holds.
+function changedGuests(drafts, saved) {
+  return Object.keys(drafts).filter((id) => !sameAnswer(drafts[id], saved[id] ?? emptyDraft()))
+}
+
+// One guest's draft as an rsvps row, every value whitelisted before it leaves
+// the browser.
+function toRow(guestId, householdId, d) {
+  const attending = d.attending === 'yes' || d.attending === 'no' ? d.attending : null
+  const yes = attending === 'yes'
+  return {
+    guest_id: guestId,
+    household_id: householdId,
+    attending,
+    meal_choice: yes && MEAL_VALUES.has(d.meal_choice) ? d.meal_choice : null,
+    dietary_prefs: yes ? cleanPrefs(d.dietary_prefs) : [],
+    dietary_notes: yes ? cleanNotes(d.dietary_notes) : null,
+  }
+}
+
 export default function Rsvp() {
   const { householdId, guests, loading: householdLoading, error: householdError } = useHousehold()
   const [drafts, setDrafts] = useState({})
-  const [initial, setInitial] = useState({})
+  const [saved, setSaved] = useState({}) // what the database holds, per guest
   const [rsvpsLoading, setRsvpsLoading] = useState(false)
+  const [loadError, setLoadError] = useState(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [savedAt, setSavedAt] = useState(null)
+  // For save(), which runs outside renders (see below): `saved` as it stands
+  // mid-save, the latest drafts, and the save's own bookkeeping.
+  const savedRef = useRef({})
+  const live = useRef(null)
+  live.current = { drafts, householdId }
+  const saveState = useRef({ running: false, again: false, retry: 0, mounted: true })
   const [active, setActive] = useState(0)        // which guest the carousel is showing
   const [extrasAnimating, setExtrasAnimating] = useState(false)
   const swipeRef = useRef(null) // touch start {x, y} for swipe-to-change-card
@@ -136,7 +173,7 @@ export default function Rsvp() {
     if (householdLoading || !householdId || guests.length === 0) return
     let cancelled = false
     setRsvpsLoading(true)
-    setSaveError(null)
+    setLoadError(null)
 
     supabase
       .from('rsvps')
@@ -145,7 +182,7 @@ export default function Rsvp() {
       .then(({ data, error }) => {
         if (cancelled) return
         if (error) {
-          setSaveError(error)
+          setLoadError(error)
           setRsvpsLoading(false)
           return
         }
@@ -159,7 +196,8 @@ export default function Rsvp() {
             dietary_notes: row.dietary_notes ?? '',
           }
         }
-        setInitial(next)
+        savedRef.current = next
+        setSaved(next)
         setDrafts(next)
         setRsvpsLoading(false)
       })
@@ -167,17 +205,7 @@ export default function Rsvp() {
     return () => { cancelled = true }
   }, [householdLoading, householdId, guests])
 
-  const isDirty = useMemo(() => {
-    for (const id of Object.keys(drafts)) {
-      const a = drafts[id]
-      const b = initial[id] ?? emptyDraft()
-      if (a.attending !== b.attending) return true
-      if (a.meal_choice !== b.meal_choice) return true
-      if (a.dietary_prefs.join() !== b.dietary_prefs.join()) return true
-      if ((a.dietary_notes ?? '') !== (b.dietary_notes ?? '')) return true
-    }
-    return false
-  }, [drafts, initial])
+  const isDirty = useMemo(() => changedGuests(drafts, saved).length > 0, [drafts, saved])
 
   const setField = (guestId, field, value) => {
     setDrafts((d) => {
@@ -198,6 +226,14 @@ export default function Rsvp() {
     if (adding && MEAT_FREE_PREFS.has(value)) setField(guestId, 'meal_choice', MEAT_FREE_MEAL)
   }
 
+  const pickMeal = (guestId, draft, value) => {
+    const next = draft.meal_choice === value ? null : value
+    setField(guestId, 'meal_choice', next)
+    if (next && next !== MEAT_FREE_MEAL) {
+      setField(guestId, 'dietary_prefs', draft.dietary_prefs.filter((v) => !MEAT_FREE_PREFS.has(v)))
+    }
+  }
+
   const setAttendance = (guestId, current, value) => {
     // The extras panel already animates the card's height. Let the viewport
     // follow those ResizeObserver updates directly so a second height easing
@@ -212,43 +248,69 @@ export default function Rsvp() {
     }
   }
 
-  // Auto-save: debounce changes by 600ms, then persist silently.
-  useEffect(() => {
-    if (!isDirty || !householdId) return
-    const timer = setTimeout(async () => {
+  // ---- Saving ----
+  // Only guests whose answers changed are sent. The household shares one
+  // login, so two phones can be filling in different cards at once, and
+  // sending every card let each phone overwrite the other's answers with its
+  // own stale copy (as did a tab left open from an earlier visit).
+  // The save also runs from timers, page hide and unmount, so it reads the
+  // latest state through refs rather than a render's closure.
+  const save = useCallback(async () => {
+    const s = saveState.current
+    clearTimeout(s.retry)
+    // One request at a time: two in flight can land out of order and leave the
+    // older answer in the database. A save asked for meanwhile is picked up by
+    // the loop below, with whatever the drafts are by then.
+    if (s.running) { s.again = true; return }
+    s.running = true
+    let error = null
+    let sent = false
+    do {
+      s.again = false
+      const { drafts: now, householdId: hid } = live.current
+      const ids = changedGuests(now, savedRef.current)
+      if (!hid || ids.length === 0) break
       setSaving(true)
-      setSaveError(null)
-
-      const rows = guests.map((g) => {
-        const d = drafts[g.id] ?? emptyDraft()
-        // whitelist every value before it leaves the browser
-        const attending = d.attending === 'yes' || d.attending === 'no' ? d.attending : null
-        const meal = MEAL_VALUES.has(d.meal_choice) ? d.meal_choice : null
-        return {
-          guest_id: g.id,
-          household_id: householdId,
-          attending,
-          meal_choice: attending === 'yes' ? meal : null,
-          dietary_prefs: attending === 'yes' ? cleanPrefs(d.dietary_prefs) : [],
-          dietary_notes: attending === 'yes' ? cleanNotes(d.dietary_notes) : null,
-        }
-      })
-
-      const { error } = await supabase
+      ;({ error } = await supabase
         .from('rsvps')
-        .upsert(rows, { onConflict: 'guest_id' })
-
-      setSaving(false)
-      if (error) {
-        setSaveError(error)
-        return
-      }
-      setInitial(drafts)
+        .upsert(ids.map((id) => toRow(id, hid, now[id])), { onConflict: 'guest_id' }))
+      if (error) break
+      sent = true
+      savedRef.current = { ...savedRef.current, ...Object.fromEntries(ids.map((id) => [id, now[id]])) }
+    } while (s.again)
+    s.running = false
+    setSaving(false)
+    setSaveError(error)
+    if (sent) {
+      setSaved(savedRef.current)
       setSavedAt(Date.now())
-    }, 600)
+    }
+    // The note promises another go, so keep trying while the page is open.
+    if (error && s.mounted) s.retry = setTimeout(save, RETRY_MS)
+  }, [])
 
+  // Autosave shortly after the last change.
+  useEffect(() => {
+    if (!isDirty) return
+    const timer = setTimeout(save, SAVE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [drafts, isDirty, householdId, guests])
+  }, [drafts, isDirty, save])
+
+  // Leaving inside that delay (another page, switching apps, closing the tab)
+  // used to drop the last change with the cancelled timer: save it now.
+  useEffect(() => {
+    const s = saveState.current
+    s.mounted = true
+    const onVisibility = () => { if (document.visibilityState === 'hidden') save() }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', save)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', save)
+      s.mounted = false
+      save()
+    }
+  }, [save])
 
   if (householdError) {
     return (
@@ -264,6 +326,18 @@ export default function Rsvp() {
     return <section className="scene rsvp" aria-busy="true" />
   }
 
+  // Blank cards here would look unanswered, and editing one would save over
+  // the real answer, so show nothing editable.
+  if (loadError) {
+    return (
+      <section className="scene rsvp">
+        <div className="rsvp-inner">
+          <p className="rsvp-error">We couldn't load your RSVP. Please refresh the page to try again.</p>
+        </div>
+      </section>
+    )
+  }
+
   if (guests.length === 0) {
     return (
       <section className="scene rsvp">
@@ -277,8 +351,7 @@ export default function Rsvp() {
   const total = guests.length
   const safeActive = Math.min(active, total - 1)
   // "Saving…" covers the debounce wait as well as the request, so once the
-  // note has appeared it never blanks between edits (which would collapse and
-  // reopen its row on every keystroke).
+  // note has appeared it never blanks between edits.
   const saveNote = saveError
     ? "Couldn't save. We'll try again."
     : saving || isDirty ? 'Saving…' : savedAt ? 'All saved ✓' : ''
@@ -413,7 +486,7 @@ export default function Rsvp() {
                                         setZoom({ guest: mm.id, index: MEAL_PHOTOS.findIndex((o) => o.value === value) })
                                         return
                                       }
-                                      setField(mm.id, 'meal_choice', selected ? null : value)
+                                      pickMeal(mm.id, d, value)
                                     }}
                                   >
                                     <span
@@ -496,8 +569,8 @@ export default function Rsvp() {
         )}
 
         {/* Always in the DOM (a live region must exist before its text
-            changes), but collapsed until there is something to say, so an
-            untouched page ends at the card like every other page. */}
+            changes), but out of the layout (Rsvp.css), so showing it never
+            moves the page. */}
         <p className={`rsvp-savenote${saveNote ? ' is-on' : ''}`} aria-live="polite">
           <span className="rsvp-savenote-text">{saveNote}</span>
         </p>

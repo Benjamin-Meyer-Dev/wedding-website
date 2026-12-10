@@ -961,25 +961,23 @@
 .rsvp-dot.is-done { background: var(--accent-bright); border-color: var(--accent-bright); }
 .rsvp-dot.is-on { width: 26px; border-radius: 999px; background: var(--accent); border-color: var(--accent); }
 
-/* Collapsed (no height, and the negative margin cancels the .rsvp-inner gap
-   above it) until there is a status to show, so an untouched page ends at the
-   card, --scene-bottom from the bottom edge like every other page, rather
-   than above an empty reserved row. The first status eases the 20px row open
-   (0fr -> 1fr), and Rsvp.jsx keeps the text from blanking between edits, so
-   it opens once and stays put. */
+/* Hung just below the page content, out of the flow. As a row in the flow it
+   made the content taller, so the centring spacers slid the whole page up when
+   the first save showed it. Here it only fades in, and the page stays put.
+   Empty, it has no height; with text, its bottom padding keeps --scene-bottom
+   clear below it when the page scrolls. */
 .rsvp-savenote {
-  display: grid;
-  grid-template-rows: 0fr;
-  width: 100%;
-  margin: calc(-1 * var(--stack-gap)) 0 0;
-  transition: grid-template-rows var(--dur-base) var(--ease-out), margin-top var(--dur-base) var(--ease-out);
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 0;
 }
-.rsvp-savenote.is-on { grid-template-rows: 1fr; margin-top: 0; }
-/* No fixed height: the line-height gives the open row its 20px, and
-   min-height: 0 + overflow: hidden let the span shrink with the row. */
+.rsvp-savenote.is-on { padding: var(--stack-gap) 0 var(--scene-bottom); }
 .rsvp-savenote-text {
-  min-height: 0;
-  overflow: hidden;
+  display: block;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
   line-height: 20px;
   text-align: center;
   font-family: var(--font-ui);
@@ -990,6 +988,7 @@
   color: var(--text-muted);
   white-space: nowrap;
 }
+.rsvp-savenote.is-on .rsvp-savenote-text { opacity: 1; }
 
 /* very short viewports: let the card scroll internally rather than clip */
 @media (max-height: 700px) {
