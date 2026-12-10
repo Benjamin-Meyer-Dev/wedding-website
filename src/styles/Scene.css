@@ -53,12 +53,15 @@
 @keyframes sb-grow { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
 @keyframes sb-fade { from { opacity: 0; } to { opacity: 1; } }
 
-.rev      { opacity: 0; animation: sb-rise 480ms cubic-bezier(.25, .9, .35, 1) both;  animation-delay: var(--rd, 0ms); }
-.rev-fall { opacity: 0; animation: sb-fall 480ms cubic-bezier(.25, .9, .35, 1) both;  animation-delay: var(--rd, 0ms); }
-.rev-pop  { opacity: 0; animation: sb-pop 460ms cubic-bezier(.25, .9, .35, 1) both; animation-delay: var(--rd, 0ms); }
-.rev-mask { animation: sb-mask 600ms cubic-bezier(.76, 0, .24, 1) both;             animation-delay: var(--rd, 0ms); }
-.rev-grow { opacity: 0; transform-origin: left center; animation: sb-grow 540ms cubic-bezier(.76, 0, .24, 1) both; animation-delay: var(--rd, 0ms); }
-.rev-fade { opacity: 0; animation: sb-fade 460ms ease both; animation-delay: var(--rd, 0ms); } /* opacity-only — safe with hover transforms */
+/* Every entrance on the site runs on the same clock (--dur-enter, Global.css):
+   arrivals on --ease-out, the two wipes (mask, rule) on --ease-in-out. Pages
+   stagger them with --rd, never with their own durations. */
+.rev      { opacity: 0; animation: sb-rise var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
+.rev-fall { opacity: 0; animation: sb-fall var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
+.rev-pop  { opacity: 0; animation: sb-pop  var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
+.rev-mask { animation: sb-mask var(--dur-enter) var(--ease-in-out) both; animation-delay: var(--rd, 0ms); }
+.rev-grow { opacity: 0; transform-origin: left center; animation: sb-grow var(--dur-enter) var(--ease-in-out) both; animation-delay: var(--rd, 0ms); }
+.rev-fade { opacity: 0; animation: sb-fade var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); } /* opacity-only — safe with hover transforms */
 
 /* ---- Held scenes ----
    App.jsx mounts each incoming scene while it is still out of sight (under the
@@ -101,7 +104,7 @@
   width: 220px;
   color: var(--accent-soft);
   opacity: 0;
-  animation: decor-in 720ms cubic-bezier(.25, .9, .35, 1) 130ms both;
+  animation: decor-in var(--dur-enter) var(--ease-out) 130ms both;
 }
 .decor-sprig svg { width: 100%; height: 100%; display: block; }
 .decor-sprig--tl { top: -2%; left: -2%; transform-origin: top left; rotate: -18deg; }
@@ -149,12 +152,15 @@
   transform: translate(-50%, -50%) scale(0);
   will-change: transform;
 }
-.curtain--cover .curtain-iris  { animation: iris-cover 380ms cubic-bezier(.66, 0, .34, 1) forwards; }
+/* The sweep's lengths come from App.jsx (COVER_MS / REVEAL_MS, set on the
+   curtain as --curtain-cover / --curtain-reveal), which times the swap off the
+   same numbers, so the two can't drift apart. The fallbacks are those values. */
+.curtain--cover .curtain-iris  { animation: iris-cover var(--curtain-cover, var(--dur-slow)) var(--ease-in-out) forwards; }
 /* held fully shut between cover and reveal while the new scene mounts (see
    App.jsx); the cover animation's fill ends when its class goes, so restate
    the covered pose */
 .curtain--swapped .curtain-iris { transform: translate(-50%, -50%) scale(1); }
-.curtain--reveal .curtain-iris { transform: translate(-50%, -50%) scale(1); animation: iris-reveal 420ms cubic-bezier(.66, 0, .34, 1) forwards; }
+.curtain--reveal .curtain-iris { transform: translate(-50%, -50%) scale(1); animation: iris-reveal var(--curtain-reveal, var(--dur-slow)) var(--ease-in-out) forwards; }
 @keyframes iris-cover  { from { transform: translate(-50%, -50%) scale(0); } to { transform: translate(-50%, -50%) scale(1); } }
 @keyframes iris-reveal { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(0); } }
 
@@ -184,11 +190,20 @@
   opacity: 0;
   background: linear-gradient(90deg, transparent, var(--accent-bright), transparent);
 }
-.curtain--cover .curtain-mono       { animation: mono-in 240ms cubic-bezier(.25, .9, .35, 1) 130ms both; }
-.curtain--cover .curtain-mono::after { animation: mono-line 260ms cubic-bezier(.25, .9, .35, 1) 210ms both; }
+/* The monogram and its rule fade in over the back half of the sweep, timed to
+   land exactly as the disc closes: the cover's fill ends when its class goes,
+   so anything still fading at that moment would jump to full. */
+.curtain--cover .curtain-mono {
+  animation: mono-in var(--dur-base) var(--ease-out)
+    calc(var(--curtain-cover, var(--dur-slow)) - var(--dur-base) - 50ms) both;
+}
+.curtain--cover .curtain-mono::after {
+  animation: mono-line var(--dur-base) var(--ease-out)
+    calc(var(--curtain-cover, var(--dur-slow)) - var(--dur-base)) both;
+}
 .curtain--swapped .curtain-mono,
 .curtain--swapped .curtain-mono::after { opacity: 1; }
-.curtain--reveal .curtain-mono      { opacity: 1; animation: mono-out 200ms ease both; }
+.curtain--reveal .curtain-mono      { opacity: 1; animation: mono-out var(--dur-fast) var(--ease-out) both; }
 @keyframes mono-in   { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mono-line { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mono-out  { to { opacity: 0; } }

@@ -25,7 +25,7 @@
 
 .faq-inner {
   /* gentle fade + lift on entry, like the RSVP cards */
-  animation: page-rise 460ms cubic-bezier(.4, 0, .2, 1);
+  animation: page-rise var(--dur-enter) var(--ease-out);
   flex: none;           /* keep natural height; the scene scrolls, not the inner */
   width: 100%;
   max-width: 1000px;
@@ -44,39 +44,42 @@
   margin: 0;
   padding: 0;
   width: 100%;
-  /* Wrapping flex, not grid, so a short last row (e.g. 2 cards under a row of
-     3) centres instead of hugging the left edge. Each cell is a fixed
-     1/--faq-cols share of the row, so the cards keep the same width as the
-     full rows above them. */
-  --faq-cols: 3;
+  /* Grid, so every row is the height of the tallest card in the deck
+     (`grid-auto-rows: 1fr`): the cards grow to fit their longest answer
+     instead of clipping it, and still all match. Each card spans TWO tracks,
+     which is what lets a short last row (2 cards under a row of 3) sit centred
+     - it starts one track in - the way the old wrapping-flex deck did. */
   --faq-gap: calc(20 * var(--dp));
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));   /* 3 cards across */
+  grid-auto-rows: 1fr;
   gap: var(--faq-gap);
 }
 .faq-cell {
-  display: block;
-  flex: 0 0 calc((100% - (var(--faq-cols) - 1) * var(--faq-gap)) / var(--faq-cols));
+  display: grid;   /* the card stretches to the full row height */
+  grid-column: span 2;
   min-width: 0;
+}
+@media (min-width: 1201px) {
+  .faq-cell:nth-child(3n + 1):nth-last-child(2) { grid-column: 2 / span 2; }
+  .faq-cell:nth-child(3n + 1):last-child        { grid-column: 3 / span 2; }
 }
 
 .faq-card {
-  width: 100%;
-  /* Was 210px, which left 6px of slack under the longest question — enough to
-     clip it the moment Playfair falls back to a wider serif.
+  display: grid;
+  /* A floor, not a fixed height: the grid above grows every card to the
+     longest answer once that needs more. Was a fixed 210px, then this, which
+     clipped the parking answer outright on narrow two-up cards.
      In --dp (Global.css) so a laptop shows as much of the deck as a desktop
-     does. The type inside stays full size; the icon and padding shrink to make
-     room, and the floor keeps the longest answer (parking, five lines on the
-     back) clear of the edge on the shortest laptop screens. */
-  height: max(160px, calc(240 * var(--dp)));
+     does. The type inside stays full size; the icon and padding shrink. */
+  min-height: max(160px, calc(240 * var(--dp)));
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
   perspective: 1200px;
   -webkit-tap-highlight-color: transparent;
-  transition: transform .4s cubic-bezier(.33, 1, .68, 1);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 /* Pointer-only affordances — gated behind `hover: hover` so the :hover state
    can't "stick" after a tap on touch devices, which would leave the card lifted
@@ -86,18 +89,17 @@
 }
 .faq-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 20px; }
 
+/* Both faces share one grid cell rather than being absolutely positioned, so
+   the taller face sets the card's height (see .faq-card). */
 .faq-card-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
+  display: grid;
   transform-style: preserve-3d;
-  transition: transform .62s cubic-bezier(.33, 1, .68, 1);
+  transition: transform var(--dur-slow) var(--ease-in-out);
 }
 .faq-card.is-flipped .faq-card-inner { transform: rotateY(180deg); }
 
 .faq-face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -122,10 +124,12 @@
   border: 1px solid transparent;
   box-shadow: 0 24px 48px -22px rgba(58, 111, 149, 0.65);
 }
-/* colourful backs that vary across the deck */
-.faq-cell:nth-child(3n + 1) .faq-back { background: linear-gradient(150deg, var(--accent-soft), var(--accent)); }
-.faq-cell:nth-child(3n + 2) .faq-back { background: linear-gradient(150deg, var(--accent), var(--accent-deep)); }
-.faq-cell:nth-child(3n)     .faq-back { background: linear-gradient(150deg, var(--accent-deep), var(--ink-blue)); }
+/* colourful backs that vary across the deck - solid fills, light to dark. The
+   old gradients started from --accent-soft, where white text fell to ~2.6:1;
+   the lightest solid here (--accent) keeps it above 5:1. */
+.faq-cell:nth-child(3n + 1) .faq-back { background: var(--accent); }
+.faq-cell:nth-child(3n + 2) .faq-back { background: var(--accent-deep); }
+.faq-cell:nth-child(3n)     .faq-back { background: var(--ink-blue); }
 
 .faq-num {
   flex: none;
@@ -138,7 +142,8 @@
   color: var(--accent);
   font-family: var(--font-display);
   font-weight: 400;
-  transition: transform .4s cubic-bezier(.33, 1, .68, 1), background .3s ease, color .3s ease;
+  transition: transform var(--dur-base) var(--ease-out), background var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
 }
 .faq-num svg { width: calc(32 * var(--dp)); height: calc(32 * var(--dp)); }
 @media (hover: hover) {
@@ -155,31 +160,24 @@
 .faq-a {
   font-family: var(--font-ui);
   font-weight: 400;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.5;
   color: #fff;
 }
-.faq-hint {
-  font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: var(--text-min);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-}
-.faq-front .faq-hint { color: var(--text-muted); }
-.faq-back .faq-hint { color: rgba(255, 255, 255, 0.82); }
 
 /* ---------------- Responsive ---------------- */
 @media (max-width: 1200px) {
-  .faq-grid { --faq-cols: 2; }
+  .faq-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }   /* 2 across */
   /* Two-up cards are ~440px wide, so questions wrap to two lines instead of
      three — but 180px left exactly 1px spare, so give it real room. */
-  .faq-card { height: 200px; }
+  .faq-card { min-height: 200px; }
 }
-@media (max-width: 440px) {
-  .faq-grid { --faq-cols: 1; }
+/* One column from 700px down, not 440px: two-up below ~700 squeezed the cards
+   to 164-300px wide, where the answers ran to twice the card's height. */
+@media (max-width: 700px) {
+  .faq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* 1 across */
   /* Taller than the two-up tier above, not shorter: one column on a 360px
      phone is the NARROWEST card in the deck (~250px of text), so this is where
      the long questions wrap to three lines over the icon. */
-  .faq-card { height: 220px; }
+  .faq-card { min-height: 220px; }
 }

@@ -11,6 +11,7 @@ import barPhoto from '../assets/Bar.jpg'
 import sparklersPhoto from '../assets/Sparklers.jpg'
 import './Schedule.css'
 import { isLiteMotion } from '../lib/Motion.js'
+import { retryImage } from '../lib/RetryImage.js'
 
 // One continuous timeline of the day, flowing from the afternoon ceremony
 // into the evening reception. Each event's end is the next event's start
@@ -247,7 +248,7 @@ export default function Schedule() {
                   decoding="async"
                   draggable={false}
                   onLoad={(e) => e.currentTarget.classList.add('is-loaded')}
-                  onError={(e) => e.currentTarget.classList.remove('is-loaded')}
+                  onError={(e) => { e.currentTarget.classList.remove('is-loaded'); retryImage(e) }}
                 />
               ) : (
                 <img className="stage-img is-loaded" src={heroPhoto} alt="" draggable={false} />
@@ -329,7 +330,7 @@ export default function Schedule() {
                   and on a phone only the cards scrolled near are fetched. */}
               <div className="tl-card glass" aria-hidden="true">
                 <div className="tl-card-photo">
-                  <img src={ev.photo} alt="" loading="lazy" decoding="async" draggable={false} />
+                  <img src={ev.photo} alt="" loading="lazy" decoding="async" draggable={false} onError={retryImage} />
                 </div>
                 <div className="tl-card-body">
                   <span className="tl-card-phase">{ev.phase === 'ceremony' ? 'Ceremony' : 'Reception'}</span>

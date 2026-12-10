@@ -45,6 +45,12 @@ const DIETARY_OPTIONS = [
   { value: 'vegan', label: 'Vegan' },
 ]
 
+// Pasta is the only meat-free main, so ticking either of these picks it for
+// the guest. Only on the tick itself: the guest can still change the meal
+// afterwards, and unticking leaves whatever meal is chosen alone.
+const MEAT_FREE_PREFS = new Set(['vegetarian', 'vegan'])
+const MEAT_FREE_MEAL = 'pasta'
+
 // Allowed values, mirrored by DB CHECK constraints (migrations/0011_menu_dietary_prefs.sql).
 const MEAL_VALUES = new Set(MEAL_OPTIONS.map((o) => o.value))
 const MAX_NOTES = 500
@@ -186,10 +192,10 @@ export default function Rsvp() {
   }
 
   const toggleDiet = (guestId, current, value) => {
-    const next = current.includes(value)
-      ? current.filter((v) => v !== value)
-      : [...current, value]
+    const adding = !current.includes(value)
+    const next = adding ? [...current, value] : current.filter((v) => v !== value)
     setField(guestId, 'dietary_prefs', cleanPrefs(next))
+    if (adding && MEAT_FREE_PREFS.has(value)) setField(guestId, 'meal_choice', MEAT_FREE_MEAL)
   }
 
   const setAttendance = (guestId, current, value) => {

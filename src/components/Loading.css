@@ -14,8 +14,8 @@
   /* pre-promoted, so the exit starts without a layerization hitch */
   will-change: opacity, transform;
   transition:
-    opacity 600ms cubic-bezier(.4, 0, .2, 1),
-    transform 600ms cubic-bezier(.4, 0, .2, 1);
+    opacity 600ms var(--ease-in-out),
+    transform 600ms var(--ease-in-out);
 }
 /* Exit: the mark lifts away as it fades, clearing the stage for the page's
    own entrance, which App starts ~240ms in, once the mark is about half gone.
@@ -62,7 +62,7 @@
 }
 .loading-screen.is-in .loading-mark::before {
   animation:
-    lm-aura 1100ms cubic-bezier(.25, .9, .35, 1) 120ms forwards,
+    lm-aura 1100ms var(--ease-out) 120ms forwards,
     lm-breathe 4s ease-in-out 1200ms infinite;
 }
 @keyframes lm-aura { to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
@@ -81,7 +81,7 @@
   color: var(--accent);
   opacity: 0;
 }
-.loading-screen.is-in .lm-tag { animation: lm-fade-up 700ms cubic-bezier(.25, .9, .35, 1) 80ms both; }
+.loading-screen.is-in .lm-tag { animation: lm-fade-up 700ms var(--ease-out) 80ms both; }
 
 .lm-names {
   position: relative;
@@ -101,7 +101,7 @@
   display: inline-block;
   opacity: 0;
 }
-.loading-screen.is-in .lm-names span { animation: lm-letter 950ms cubic-bezier(.25, .9, .35, 1) both; }
+.loading-screen.is-in .lm-names span { animation: lm-letter 950ms var(--ease-out) both; }
 .loading-screen.is-in .lm-names span:nth-child(1) { animation-delay: 220ms; }
 .loading-screen.is-in .lm-names .lm-amp           { animation-delay: 470ms; }
 .loading-screen.is-in .lm-names span:nth-child(3) { animation-delay: 340ms; }
@@ -129,7 +129,7 @@
   color: var(--text-soft);
   opacity: 0;
 }
-.loading-screen.is-in .lm-date { animation: lm-fade-up 700ms cubic-bezier(.25, .9, .35, 1) 640ms both; }
+.loading-screen.is-in .lm-date { animation: lm-fade-up 700ms var(--ease-out) 640ms both; }
 
 .lm-rule {
   display: block;
@@ -139,7 +139,7 @@
   opacity: 0;
   transform: scaleX(0);
 }
-.loading-screen.is-in .lm-rule { animation: lm-rule-draw 820ms cubic-bezier(.25, .9, .35, 1) 720ms forwards; }
+.loading-screen.is-in .lm-rule { animation: lm-rule-draw 820ms var(--ease-out) 720ms forwards; }
 @keyframes lm-rule-draw { 0% { transform: scaleX(0); opacity: 0; } 100% { transform: scaleX(1); opacity: 0.85; } }
 
 @keyframes lm-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

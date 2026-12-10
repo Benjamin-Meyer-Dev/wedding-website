@@ -39,7 +39,8 @@ export default function NavBar({ page, onNavigate, onSignOut }) {
   const [resizing, setResizing] = useState(false)
   // True while the drawer is open AND for the length of its close animation, so
   // the page stays frozen until the panel has fully settled (see the scroll
-  // lock below). The open transition is 400ms, the close 360ms.
+  // lock below). Both run --dur-base (300ms, Global.css); the 420ms unlock
+  // below leaves margin past the close.
   const [locked, setLocked] = useState(false)
   const headerRef = useRef(null)
   const drawerRef = useRef(null)

@@ -28,7 +28,7 @@ html[data-motion='lite'] .loading-mark::before {
   will-change: opacity;
 }
 html[data-motion='lite'] .loading-screen.is-in .loading-mark::before {
-  animation: lm-aura 650ms cubic-bezier(.25, .9, .35, 1) 80ms forwards;
+  animation: lm-aura 650ms var(--ease-out) 80ms forwards;
 }
 html[data-motion='lite'] .sched-aura {
   animation: none;
@@ -60,7 +60,7 @@ html[data-motion='lite'] .rev-mask,
 html[data-motion='lite'] .rev-grow,
 html[data-motion='lite'] .rev-fade {
   animation-name: sb-fade;
-  animation-duration: 260ms;
+  animation-duration: var(--dur-base);
 }
 html[data-motion='lite'] .faq-inner,
 html[data-motion='lite'] .party-inner,
@@ -69,14 +69,11 @@ html[data-motion='lite'] .travel-inner,
 html[data-motion='lite'] .sched-hero,
 html[data-motion='lite'] .login-figure,
 html[data-motion='lite'] .home-figure,
-html[data-motion='lite'] .reg-stage-photo,
-html[data-motion='lite'] .reg-flag,
-html[data-motion='lite'] .reg-feature-title,
 html[data-motion='lite'] .rsvp-card,
 html[data-motion='lite'] .tl-node,
 html[data-motion='lite'] .sched-stage {
   animation-name: page-fade;
-  animation-duration: 300ms;
+  animation-duration: var(--dur-base);
 }
 
 /* Scaling a 164vmax gradient disc is fast on a discrete GPU but expensive on
@@ -89,10 +86,10 @@ html[data-motion='lite'] .curtain {
 }
 html[data-motion='lite'] .curtain-iris { display: none; }
 html[data-motion='lite'] .curtain--cover {
-  animation: lite-curtain-cover 380ms cubic-bezier(.4, 0, .2, 1) both;
+  animation: lite-curtain-cover var(--curtain-cover, var(--dur-slow)) var(--ease-in-out) both;
 }
 html[data-motion='lite'] .curtain--reveal {
-  animation: lite-curtain-reveal 420ms cubic-bezier(.4, 0, .2, 1) both;
+  animation: lite-curtain-reveal var(--curtain-reveal, var(--dur-slow)) var(--ease-in-out) both;
 }
 /* Shut, this layer is a fully opaque full-screen gradient, so the browser
    treats the scene beneath it as hidden and doesn't paint it. Then the first
@@ -111,28 +108,32 @@ html[data-motion='lite'] .topbar-drawer {
   visibility: hidden;
   opacity: 0;
   transform: translateY(-6px);
-  transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out),
+              visibility 0s linear var(--dur-fast);
 }
 html[data-motion='lite'] .topbar.is-open .topbar-drawer {
   grid-template-rows: 1fr;
   visibility: visible;
   opacity: 1;
   transform: none;
-  transition: opacity 180ms ease, transform 180ms ease, visibility 0s;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out),
+              visibility 0s;
 }
 html[data-motion='lite'] .rsvp-extras,
 html[data-motion='lite'] .rsvp-extras.is-open {
-  transition-duration: 260ms, 220ms, 180ms, 0s;
+  transition-duration: var(--dur-base), var(--dur-base), var(--dur-fast), 0s;
 }
 html[data-motion='lite'] .rsvp-viewport { transition: none; }
-html[data-motion='lite'] .rsvp-track { transition-duration: 380ms; }
-html[data-motion='lite'] .rsvp-dot { transition: background 180ms ease, border-color 180ms ease; }
+html[data-motion='lite'] .rsvp-track { transition-duration: var(--dur-base); }
+html[data-motion='lite'] .rsvp-dot { transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
 html[data-motion='lite'] .rsvp-meal-tile {
-  transition: opacity 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: opacity var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out);
 }
-html[data-motion='lite'] .rsvp-meal-image { transition: transform 180ms ease; }
+html[data-motion='lite'] .rsvp-meal-image { transition: transform var(--dur-fast) var(--ease-out); }
 html[data-motion='lite'] .rsvp-meal-grid:has(.rsvp-meal-tile.is-on) .rsvp-meal-tile:not(.is-on) {
-  transition: opacity 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: opacity var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out);
 }
 
 /* Static gradients already provide the softness here. Removing these backdrop

@@ -25,7 +25,7 @@
 
 .story-inner {
   /* gentle fade + lift on entry, like the RSVP cards */
-  animation: page-rise 460ms cubic-bezier(.4, 0, .2, 1);
+  animation: page-rise var(--dur-enter) var(--ease-out);
   flex: none;           /* keep natural height; the scene scrolls, not the inner */
   width: 100%;
   max-width: 1520px;
@@ -48,7 +48,7 @@
 }
 /* The line is drawn as one segment per milestone rather than a single bar on the
    container, so it runs exactly from the top of the first photo to the bottom of
-   the last one. Each segment runs the full height of its item plus the 36px flex
+   the last one (with a sparkle at each end, below). Each segment runs the full height of its item plus the 36px flex
    gap, bridging to the next; the last one stops at the foot of its item. Side by
    side, the photo is the tallest thing in its row, so the item's top and bottom
    are the photo's (the phone layout, where the text sits under the photo, is
@@ -74,21 +74,56 @@
 }
 .story-item:last-child::before { bottom: 0; }
 
+/* A sparkle caps each end of the line: the top of the first photo and the
+   foot of the last one (the phone layout moves the foot - see its query).
+   Centred on the line's end, so the line runs into its middle. Shape and
+   twinkle are shared with the schedule (App.css). */
+.story-item:first-child::after,
+.story-item:last-child::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% -50%;
+  width: var(--line-cap-size);
+  height: var(--line-cap-size);
+  background: var(--accent);
+  -webkit-mask: var(--line-cap-mask) center / contain no-repeat;
+  mask: var(--line-cap-mask) center / contain no-repeat;
+  z-index: 1;
+  animation: line-cap-twinkle 3.2s ease-in-out infinite;
+}
+.story-item:last-child::after {
+  top: auto;
+  bottom: 0;
+  translate: -50% 50%;
+  background: var(--ink-blue);   /* the colour the line has faded to by here */
+  animation-delay: -1.6s;        /* the two ends breathe out of step */
+}
+
 .story-item {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 72px;
+  --story-gap: 72px;   /* the dot reads this to find the line (.story-dot) */
+  gap: var(--story-gap);
   align-items: center;
 }
 /* alternate which side the photo sits on */
 .story-item--right { direction: rtl; }
 .story-item--right > * { direction: ltr; }
 
+/* Every dot sits level with its date. It lives inside .story-date (Story.jsx),
+   so it is vertically centred on that line wherever the text block lands, and
+   reaches back across half the column gap to sit on the line. The date's edge
+   is the content column's edge on both sides: stretched full width when the
+   text is on the right, pushed to the right edge (flex-end) when it's on the
+   left. The sparkles above mark the line's ends, so no dot doubles as a cap. */
+.story-date { position: relative; }
 .story-dot {
   position: absolute;
-  left: 50%;
   top: 50%;
+  left: calc(var(--story-gap) / -2);
   transform: translate(-50%, -50%);
   width: 15px;
   height: 15px;
@@ -98,12 +133,11 @@
   box-shadow: 0 0 0 2px var(--accent);
   z-index: 1;
 }
-/* The first and last dots cap the line: the first sits level with the top of
-   the first photo, where the line starts, and the last level with the bottom
-   of the last photo, where it ends. Every other dot, and all the text, stays
-   centred on its photo. */
-.story-item:first-child .story-dot { top: 0; transform: translateX(-50%); }
-.story-item:last-child .story-dot { top: auto; bottom: 0; transform: translateX(-50%); }
+.story-item--right .story-dot {
+  left: auto;
+  right: calc(var(--story-gap) / -2);
+  transform: translate(50%, -50%);
+}
 
 /* The figure is a fixed-height stage and the photo sits inside it at its own
    aspect ratio - the set mixes 3:4 / 9:16 portraits with 3:2 landscapes, so a
@@ -265,7 +299,7 @@
   box-shadow: 0 14px 30px -16px rgba(21, 50, 74, 0.45);
   cursor: zoom-in;
   line-height: 0;
-  transition: transform 260ms cubic-bezier(.25, .9, .35, 1), box-shadow 260ms ease;
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 .story-fav-slot[data-landed] .story-fav-print:hover, .story-fav-print:focus-visible {
   transform: translateY(-8px) scale(1.04);
@@ -275,14 +309,14 @@
 .story-fav-print img { display: block; width: 100%; height: auto; border-radius: 4px; }
 
 /* The print whose photo is up in the lightbox (Lightbox.jsx sets data-lifted).
-   It is off the table while the photo is up. On a fly-back it reappears at 70%
+   It is off the table while the photo is up. On a fly-back it reappears at 80%
    of lb-close, when the photo is all but on top of it and starting to fade, so
-   the photo fades off onto the real print. Keep the duration in step with
-   .lb-photo--closing (Lightbox.css). */
+   the photo fades off onto the real print. Keep the duration and the 80% in
+   step with .lb-photo--closing / lb-close (Lightbox.css). */
 .story-fav-print[data-lifted='up'] { visibility: hidden; }
-.story-fav-print[data-lifted='landing'] { animation: fav-land 380ms both; }
+.story-fav-print[data-lifted='landing'] { animation: fav-land var(--dur-slow) both; }
 @keyframes fav-land {
-  0%, 70% { visibility: hidden; }
+  0%, 80% { visibility: hidden; }
 }
 
 /* The stand-in tiles have no photo to take their height from, so --fav-ratio
@@ -355,25 +389,26 @@
    half of the row empty. Two columns keep the row full: from here down to 700px
    the column width is what limits the photo, so it fills its half exactly. */
 @media (max-width: 1200px) {
-  .story-item { gap: 48px; }
+  .story-item { --story-gap: 48px; }
 }
 
 @media (max-width: 700px) {
   /* Genuinely narrow: one column, with the line and dots down the left edge. */
   .story-item,
-  .story-item--right { grid-template-columns: 1fr; direction: ltr; gap: 12px; padding-left: 44px; }
-  /* Dots sit 26px into the photo instead of centred. The first dot keeps its
-     place at the top of the first photo (the rule above outranks this one). */
-  .story-dot { left: 18px; top: 26px; transform: translate(-50%, 0); }
-  /* The photo is the first row of the item, so the first segment already
-     starts at its top. The text is the second row, so the last segment and the
-     last dot are placed in row 1 alone: an absolutely positioned grid child
-     with a grid-row takes that row as its containing block, so bottom 0 is the
-     foot of the photo, not of the text under it. Their column is left auto, so
-     `left` still measures from the item's padding edge. */
-  .story-item::before { left: 18px; }
-  .story-item:last-child::before,
-  .story-item:last-child .story-dot { grid-row: 1; }
+  .story-item--right { grid-template-columns: 1fr; direction: ltr; --story-gap: 12px; padding-left: 44px; }
+  /* The line runs 18px in from the item's edge and the text starts at its
+     44px padding, so every dot - text left-aligned on both sides now - reaches
+     26px back from its date. Still level with the date, which sits under the
+     photo here. */
+  .story-dot,
+  .story-item--right .story-dot { left: -26px; right: auto; transform: translate(-50%, -50%); }
+  /* The photo is the first row of the item, so the first segment and the top
+     sparkle already start at its top. The last segment runs on to the foot of
+     the last item - under the photo, past the last date and its dot - and the
+     bottom sparkle caps it there. */
+  .story-item::before,
+  .story-item:first-child::after,
+  .story-item:last-child::after { left: 18px; }
   /* The line is on the left, so every photo hugs that side. The cap stays high
      enough that the column width is what limits the photo. */
   .story-photo { --story-photo-h: min(620px, 68vh); justify-content: flex-start; }

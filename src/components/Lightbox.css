@@ -25,7 +25,13 @@
      doesn't need to clear the screen to read as gone - and on a wide monitor a
      full-width trip in under half a second is a lurch, not a slide. */
   --lb-slide: min(50vw, 600px);
-  --lb-ease: cubic-bezier(.22, .8, .3, 1);
+  /* Slides and the spring-back answer a swipe, so they launch straight off
+     (ease-out). The flights to and from a print are a photo already on screen
+     travelling to a new spot, so they ease in AND out: on ease-out the whole
+     trip was over in ~150ms and read as a pop, not a print lifting off the
+     table. */
+  --lb-ease: var(--ease-out);
+  --lb-fly: var(--ease-in-out);
   /* A sliding photo never pushes the page out sideways. */
   overflow: hidden;
   /* Pinch-zoom stays; single-finger panning is handed to the swipe handler
@@ -46,7 +52,7 @@
   /* No backdrop-filter: at 86% opacity the blur is invisible, but it still
      re-blurred the whole screen every frame over the drifting orbs. */
   background: rgba(21, 50, 74, 0.86);
-  animation: page-fade 320ms ease both;
+  animation: page-fade var(--dur-base) var(--ease-out) both;
 }
 /* A click either side of the photo steps through them (Lightbox.jsx splits the
    screen down the middle), so each half of the backdrop wears a round arrow
@@ -102,7 +108,7 @@
   /* The spring back to the middle after a drag too short to count as a swipe.
      Held off while the finger is down (data-drag), or the photo would trail
      behind it. */
-  transition: transform 320ms var(--lb-ease);
+  transition: transform var(--dur-base) var(--lb-ease);
   /* Kept on its own layer the whole time it's up. Otherwise the browser lifts
      it onto one for each animation and drops it back between them - at the
      end of the opening, and again at the start of the close - redrawing it
@@ -120,9 +126,11 @@
    in place instead. The transition is off: the animation owns the movement. */
 .lb-photo--opening,
 .lb-photo--closing { transition: none; }
-.lb-photo--opening { animation: lb-open 420ms var(--lb-ease) both; }
+/* --dur-slow for the close is shared with fav-land (Story.css) and meal-land
+   (Rsvp.css), which reveal the print under the photo's last stretch. */
+.lb-photo--opening { animation: lb-open var(--dur-slow) var(--lb-fly) both; }
 .lb-photo--opening.is-fade { animation-name: lb-open-fade; }
-.lb-photo--closing { animation: lb-close 380ms var(--lb-ease) both; }
+.lb-photo--closing { animation: lb-close var(--dur-slow) var(--lb-fly) both; }
 .lb-photo--closing.is-fade { animation-name: lb-close-fade; }
 /* The same three functions at both ends, so each one eases on its own - the
    tilt comes out as a turn rather than a skew. */
@@ -133,9 +141,13 @@
 @keyframes lb-open-fade {
   from { transform: scale(.94); opacity: 0; }
 }
+/* The photo holds solid until 80% of the way through, then fades off onto the
+   print, which fav-land / meal-land show from that same moment. On the
+   ease-in-out flight it is ~97% of the way down by then, so the two line up
+   rather than showing double. */
 @keyframes lb-close {
   from { transform: var(--close-t, none); opacity: var(--close-o, 1); }
-  70% { opacity: 1; }
+  80% { opacity: 1; }
   to { transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs)); opacity: 0; }
 }
 @keyframes lb-close-fade {
@@ -155,12 +167,12 @@
 }
 @keyframes lb-close-crop {
   from { transform: var(--close-t, none); opacity: var(--close-o, 1); clip-path: inset(-120px round 6px); }
-  70% { opacity: 1; }
+  80% { opacity: 1; }
   to { transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs)); clip-path: var(--zclip); opacity: 0; }
 }
 /* The backdrop and the count fade out with the photo. */
 .lightbox[data-phase='closing'] .lb-veil,
-.lightbox[data-phase='closing'] .lb-count { animation: lb-fade-out 380ms ease both; }
+.lightbox[data-phase='closing'] .lb-count { animation: lb-fade-out var(--dur-slow) var(--ease-out) both; }
 @keyframes lb-fade-out {
   to { opacity: 0; }
 }
@@ -179,9 +191,9 @@
   /* `translate`, not `transform`, so the centring stays out of the slide's way. */
   translate: -50% -50%;
   pointer-events: none;
-  animation: lb-out 440ms var(--lb-ease) both;
+  animation: lb-out var(--dur-slow) var(--lb-ease) both;
 }
-.lb-photo--in { animation: lb-in 440ms var(--lb-ease) both; }
+.lb-photo--in { animation: lb-in var(--dur-slow) var(--lb-ease) both; }
 @keyframes lb-out {
   from { transform: translateX(var(--from, 0px)); opacity: var(--from-o, 1); }
   to { transform: translateX(calc(var(--dir) * -1 * var(--lb-slide))); opacity: 0; }
@@ -206,7 +218,7 @@
   letter-spacing: 0.16em;
   color: rgba(255, 255, 255, 0.8);
   font-variant-numeric: lining-nums tabular-nums;
-  animation: page-fade 320ms ease both;
+  animation: page-fade var(--dur-base) var(--ease-out) both;
 }
 
 /* Left over the page for a moment after a close, until the mouse moves

@@ -44,6 +44,18 @@
   --icon-inline: 15px;
   /* nothing on the site is set smaller than this */
   --text-min: 12px;
+  /* The four-point sparkle that caps each end of a timeline line (Our Story,
+     Schedule). Each page draws it as a pseudo-element: background-color is the
+     colour, this mask is the shape - so one shape, any colour. */
+  --line-cap-size: 20px;
+  --line-cap-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 0C10 5.4 14.6 10 20 10C14.6 10 10 14.6 10 20C10 14.6 5.4 10 0 10C5.4 10 10 5.4 10 0Z'/%3E%3C/svg%3E");
+}
+/* The caps breathe slowly - a gentle swell and fade, no snap at either end.
+   Animates the `scale` property, so it never fights the `translate` each page
+   uses to centre its cap on the line's end. */
+@keyframes line-cap-twinkle {
+  0%, 100% { scale: 0.86; opacity: 0.8; }
+  50%      { scale: 1; opacity: 1; }
 }
 
 /* ---- Page header: a title, and a one-line description under it ----

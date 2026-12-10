@@ -3,6 +3,7 @@ import { Eye, EyeOff, CircleAlert } from 'lucide-react'
 import heroPhoto from '../assets/HomePage.jpg'
 import { supabase } from '../lib/Supabase'
 import { forgetPassword, rememberPassword } from '../lib/RememberedPassword.js'
+import { retryImage } from '../lib/RetryImage.js'
 import './Login.css'
 
 const USERNAME_DOMAIN = 'wedding.local'
@@ -85,6 +86,7 @@ export default function Login() {
             fetchpriority="high"
             decoding="async"
             draggable={false}
+            onError={retryImage}
           />
         </span>
       </figure>

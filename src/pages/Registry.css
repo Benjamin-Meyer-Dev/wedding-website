@@ -65,7 +65,7 @@
   color: inherit;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 380ms cubic-bezier(.33, 1, .68, 1);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 /* The deep hover shadow is pre-painted on its own layer and only cross-fades,
    as on the travel cards: transitioning box-shadow itself re-rasterises the
@@ -78,7 +78,7 @@
   pointer-events: none;
   box-shadow: 0 44px 84px -34px rgba(58, 111, 149, 0.55);
   opacity: 0;
-  transition: opacity 380ms ease;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 .reg-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
@@ -112,7 +112,7 @@
   height: 84px;
   color: rgba(255, 255, 255, 0.92);
   /* hover-off: a slow, even settle (the hover-on leg is quicker, below) */
-  transition: transform .6s cubic-bezier(.25, .46, .45, .94);
+  transition: transform var(--dur-release) var(--ease-release);
 }
 /* The photo is its own layer so the hover zoom is a compositor-only transform
    on it; .reg-card-art's overflow:hidden clips the zoomed edges. */
@@ -121,7 +121,7 @@
   inset: 0;
   background-size: cover;
   background-position: center;
-  transition: transform .7s cubic-bezier(.25, .46, .45, .94);
+  transition: transform var(--dur-release) var(--ease-release);
 }
 /* A logo (a registry with `imageBg`) is shown whole rather than cropped: the
    panel is wide on desktop but a narrow, tall thumbnail on phones, where
@@ -191,13 +191,14 @@
   letter-spacing: var(--button-track);
   text-transform: uppercase;
   white-space: nowrap;   /* a two-line pill reads as broken, even on a 320px phone */
-  transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out);
 }
 .reg-card-cta svg {
   width: var(--icon-inline);
   height: var(--icon-inline);
   flex: none;
-  transition: transform .5s cubic-bezier(.25, .46, .45, .94);
+  transition: transform var(--dur-release) var(--ease-release);
 }
 /* no link yet: same shape, quietly greyed, so the card still looks finished */
 .reg-card-cta--pending {
@@ -228,11 +229,11 @@
   .reg-card:hover::after { opacity: 1; }
   .reg-card:hover .reg-card-photo {
     transform: scale(1.05);
-    transition-duration: .5s;
+    transition: transform var(--dur-slow) var(--ease-out);
   }
   .reg-card:hover .reg-card-art-icon {
     transform: scale(1.08) rotate(-4deg);
-    transition: transform .22s cubic-bezier(.33, 1, .68, 1);
+    transition: transform var(--dur-base) var(--ease-out);
   }
   .reg-card.is-pending:hover .reg-card-cta--pending {
     background: rgba(58, 111, 149, 0.16);
@@ -245,7 +246,7 @@
   /* the arrow leads the way out (quick engage, slow settle) */
   .reg-card[href]:hover .reg-card-cta svg {
     transform: translate(2px, -2px);
-    transition: transform .22s cubic-bezier(.33, 1, .68, 1);
+    transition: transform var(--dur-fast) var(--ease-out);
   }
 }
 

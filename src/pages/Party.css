@@ -29,7 +29,7 @@
 
 .party-inner {
   /* gentle fade + lift on entry, like the RSVP cards */
-  animation: page-rise 460ms cubic-bezier(.4, 0, .2, 1);
+  animation: page-rise var(--dur-enter) var(--ease-out);
   flex: none;           /* keep natural height; the scene scrolls, not the inner */
   width: 100%;
   /* Was 1140px, which capped the two columns at ~516px each and left 716px of a
@@ -162,9 +162,9 @@
   border-radius: 18px;
   text-align: left;
   /* Only `transform` animates on the element itself; the blurred shadows moved
-     onto the ::before/::after layers. Gentler curve than the site's usual
-     snappy .22/1/.36/1 — on a 3px lift that one reads as a flick. */
-  transition: transform 280ms cubic-bezier(.33, 1, .68, 1);
+     onto the ::before/::after layers. The site's shared --ease-out: a
+     snappier quint curve read as a flick on a 3px lift. */
+  transition: transform var(--dur-base) var(--ease-out);
 }
 /* The rest and hover shadows are pre-painted on two stacked layers that just
    cross-fade. Transitioning `box-shadow` re-rasterises a 44-60px blur on all
@@ -182,7 +182,7 @@
   inset: -1px;
   border-radius: inherit;
   pointer-events: none;
-  transition: opacity 280ms ease;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 .party-person::before { box-shadow: var(--glass-shadow); }
 .party-person::after { box-shadow: 0 24px 44px -22px rgba(21, 50, 74, 0.42); opacity: 0; }
@@ -201,7 +201,7 @@
   /* Hard-edged ring only — no blur radius, so this one is cheap to repaint and
      stays on the element, which also keeps its geometry exact. */
   box-shadow: 0 0 0 4px rgba(var(--party-glow-rgb), 0.14);
-  transition: transform 280ms cubic-bezier(.33, 1, .68, 1), box-shadow 280ms ease;
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
 /* 1.5px border here, so the layers need to reach that much further out */
 .party-person--lead::before,

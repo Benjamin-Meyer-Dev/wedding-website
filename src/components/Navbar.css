@@ -5,7 +5,7 @@
   transform: translateX(-50%);
   width: min(96%, 1120px);
   z-index: 30;
-  animation: topbar-in 420ms cubic-bezier(.4, 0, .2, 1);
+  animation: topbar-in var(--dur-enter) var(--ease-out);
   /* Grey hairline (--text-soft tinted; not the near-white --glass-border) so
      the bar stays defined when it floats over white content — otherwise it's
      white-on-white.
@@ -41,15 +41,15 @@
      the CURVE rather than a delay. A `140ms delay + ease-in` held the corners
      perfectly square and then started them from a dead stop, and that
      stop-then-go onset is what made the rounding look like it lumped in.
-     Running the full 360ms on a curve that is almost flat at the start reaches
-     the same place with no discontinuity: both control points sit at y=0/y=1,
-     so it eases into motion AND eases to a halt. It is still only ~1.9px of the
-     22px radius at 140ms (the panel is 77% collapsed by then) and ~5px at
-     200ms, so the joint is never seen half-rounded, and it lands on 360ms with
-     the collapse exactly as before. */
-  transition: border-bottom-left-radius 360ms cubic-bezier(.95, 0, .5, 1),
-              border-bottom-right-radius 360ms cubic-bezier(.95, 0, .5, 1),
-              border-bottom-color 360ms cubic-bezier(.95, 0, .5, 1);
+     Running the drawer's full duration (--dur-base) on a curve that is almost
+     flat at the start reaches the same place with no discontinuity: both
+     control points sit at y=0/y=1, so it eases into motion AND eases to a
+     halt. Barely any of the 22px radius is back by the time the panel is
+     three-quarters collapsed, so the joint is never seen half-rounded, and it
+     lands with the collapse. */
+  transition: border-bottom-left-radius var(--dur-base) cubic-bezier(.95, 0, .5, 1),
+              border-bottom-right-radius var(--dur-base) cubic-bezier(.95, 0, .5, 1),
+              border-bottom-color var(--dur-base) cubic-bezier(.95, 0, .5, 1);
 }
 
 .topbar-monogram {
@@ -75,18 +75,20 @@
   /* no blue tap flash / text selection when tapped on mobile */
   -webkit-tap-highlight-color: transparent;
   user-select: none;
-  transition: color 180ms ease;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 .topbar-monogram .amp {
   color: var(--accent);
   font-style: italic;
   margin: 0 1px;
-  transition: transform 200ms ease-out, color 180ms ease;
+  /* hover-off: an even settle back (the engage below is quicker) */
+  transition: transform var(--dur-release) var(--ease-release), color var(--dur-fast) var(--ease-out);
   display: inline-block;
 }
 .topbar-monogram:hover .amp {
   transform: scale(1.15) rotate(-5deg);
   color: var(--accent-deep);
+  transition: transform var(--dur-base) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 /* Centered current-page label — mobile only; on desktop the full nav owns the
@@ -129,7 +131,7 @@
   text-transform: uppercase;
   cursor: pointer;
   border-radius: 999px;
-  transition: color 180ms ease, background 180ms ease;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .topbar-link::after {
   content: '';
@@ -140,7 +142,7 @@
   width: 16px;
   height: 1px;
   background: var(--accent);
-  transition: transform 220ms cubic-bezier(.4, 0, .2, 1);
+  transition: transform var(--dur-base) var(--ease-out);
   transform-origin: center;
 }
 .topbar-link:hover {
@@ -176,7 +178,7 @@
   white-space: nowrap;
   cursor: pointer;
   border-radius: 999px;
-  transition: color 180ms ease, background 180ms ease;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .topbar-signout:hover {
   color: var(--accent);
@@ -185,12 +187,17 @@
 .topbar-signout svg {
   width: 16px;
   height: 16px;
-  transition: transform 200ms cubic-bezier(.33, 1, .68, 1);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 /* icon-only sibling of Sign Out */
 .topbar-settings { padding: 8px; flex-shrink: 0; }
+/* the gear turns back with an even settle rather than a snap */
+.topbar-settings svg { transition: transform var(--dur-release) var(--ease-release); }
 @media (hover: hover) {
-  .topbar-settings:hover svg { transform: rotate(45deg); }
+  .topbar-settings:hover svg {
+    transform: rotate(45deg);
+    transition: transform var(--dur-base) var(--ease-out);
+  }
 }
 /* pointer-only: the door icon nudges toward the exit */
 @media (hover: hover) {
@@ -219,7 +226,7 @@
   /* The lines fold into the X with a transform, not by moving `top`: a top
      transition re-lays-out the bar on every frame of the toggle. Both sizes
      space the lines 5px apart, so the outer two travel 5px to meet the middle. */
-  transition: transform 200ms cubic-bezier(.4,0,.2,1), opacity 160ms ease;
+  transition: transform var(--dur-base) var(--ease-in-out), opacity var(--dur-fast) var(--ease-out);
 }
 .topbar-burger span:nth-child(1) { top: 14px; }
 .topbar-burger span:nth-child(2) { top: 19px; }
@@ -240,17 +247,17 @@
   display: none;
   grid-template-rows: 0fr;
   pointer-events: none;
-  transition: grid-template-rows 360ms cubic-bezier(.33, 1, .68, 1);
+  transition: grid-template-rows var(--dur-base) var(--ease-out);
 }
 .topbar.is-open .topbar-drawer {
   grid-template-rows: 1fr;
   pointer-events: auto;
-  /* Same 360ms as the close, so the menu takes exactly as long to open as it
-     does to shut. Only the CURVE differs: a gentle start (vs the fast-launch
-     ease-out used for closing) means the panel barely emerges during the first
-     ~100ms, still giving the corner tween below time to square off before the
-     joint is exposed. */
-  transition: grid-template-rows 360ms cubic-bezier(.45, 0, .2, 1);
+  /* Same --dur-base as the close, so the menu takes exactly as long to open as
+     it does to shut. Only the CURVE differs: a gentle start (vs the fast-launch
+     ease-out used for closing) means the panel barely emerges at first,
+     still giving the corner tween below time to square off before the joint
+     is exposed. */
+  transition: grid-template-rows var(--dur-base) cubic-bezier(.45, 0, .2, 1);
 }
 .topbar-drawer-track {
   min-height: 0;
@@ -306,14 +313,14 @@
   /* Opening: square off fast-and-early (mirror of the late-weighted close) —
      mostly done within ~80ms, while the slow-starting panel above has barely
      any height, so the joint is never seen half-rounded. */
-  transition: border-bottom-left-radius 160ms cubic-bezier(.33, 1, .68, 1),
-              border-bottom-right-radius 160ms cubic-bezier(.33, 1, .68, 1),
-              border-bottom-color 120ms ease;
+  transition: border-bottom-left-radius 160ms var(--ease-out),
+              border-bottom-right-radius 160ms var(--ease-out),
+              border-bottom-color 120ms var(--ease-out);
 }
 
-/* While the viewport is actively resizing, kill the 360ms corner swap so
-   crossing the mobile breakpoint (999px pill -> 22px card) doesn't leave the
-   bottom corners lagging 360ms behind the top ones. */
+/* While the viewport is actively resizing, kill the corner swap so crossing
+   the mobile breakpoint (999px pill -> 22px card) doesn't leave the bottom
+   corners lagging behind the top ones. */
 .topbar.is-resizing .topbar-inner { transition: none; }
 .topbar-drawer-link {
   position: relative;
@@ -338,8 +345,8 @@
      labels overlapping at high zoom) instead of the panel scrolling. Hold every
      row at its natural height and let .topbar-drawer-inner scroll. */
   flex-shrink: 0;
-  transition: color 260ms cubic-bezier(.33, 1, .68, 1),
-              background 260ms cubic-bezier(.33, 1, .68, 1);
+  transition: color var(--dur-fast) var(--ease-out),
+              background var(--dur-fast) var(--ease-out);
 }
 
 /* Accent bar that slides in from the left on hover/active */
@@ -354,8 +361,8 @@
   border-radius: 999px;
   transform: translateY(-50%);
   opacity: 0;
-  transition: height 320ms cubic-bezier(.33, 1, .68, 1),
-              opacity 220ms ease;
+  transition: height var(--dur-base) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-out);
 }
 .topbar-drawer-link:hover::before,
 .topbar-drawer-link.is-active::before {
@@ -371,14 +378,15 @@
   height: 22px;
   color: var(--accent);
   flex-shrink: 0;
-  transition: transform 360ms cubic-bezier(.33, 1, .68, 1),
-              color 240ms ease;
+  /* hover-off: an even settle back (the engage below is quicker) */
+  transition: transform var(--dur-release) var(--ease-release),
+              color var(--dur-fast) var(--ease-out);
 }
 .topbar-drawer-link-icon svg { width: 18px; height: 18px; }
 
 .topbar-drawer-link-lbl {
   display: inline-block;
-  transition: transform 320ms cubic-bezier(.33, 1, .68, 1);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
 .topbar-drawer-link:hover {
@@ -388,6 +396,8 @@
 .topbar-drawer-link:hover .topbar-drawer-link-icon {
   transform: scale(1.18) rotate(-6deg);
   color: var(--accent-deep);
+  transition: transform var(--dur-base) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
 }
 .topbar-drawer-link:hover .topbar-drawer-link-lbl {
   transform: translateX(3px);
@@ -442,7 +452,7 @@
     font-size: 12px;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    transition: opacity 180ms ease;
+    transition: opacity var(--dur-fast) var(--ease-out);
   }
   /* fade it out while the drawer is open (the open menu shows the active item) */
   .topbar.is-open .topbar-current { opacity: 0; }

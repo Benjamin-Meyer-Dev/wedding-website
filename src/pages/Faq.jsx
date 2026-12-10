@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { Shirt, Martini, Baby, Car, Clock, BedDouble, UserPlus, Bus } from 'lucide-react'
 import './Faq.css'
 
-// Faces are fixed-height with `overflow: hidden`, so a question and its answer
-// both have to fit inside one. The height tiers in Faq.css are sized to the
-// longest of each: the parking question on the front (three lines on a phone,
-// above a 70px icon) and its answer on the back.
+// Every card in the deck is the same height: the height of the longest answer
+// (parking, today), or Faq.css's per-tier floor if that's taller. So a longer
+// answer here grows the WHOLE deck rather than clipping - keep them short.
 const FAQS = [
   { icon: 'time', q: 'When should I arrive?', a: 'Be seated by 1:30 PM. The ceremony begins at 2:00 PM sharp.' },
   { icon: 'wear', q: 'What is the dress code?', a: 'We’d love for you to dress in church-friendly cocktail attire. Our wonderful wedding party will be dressed in blue on our special day!' },

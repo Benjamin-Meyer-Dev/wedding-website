@@ -9,7 +9,7 @@ import { forgetPassword } from './RememberedPassword.js'
 // been gone longer than AWAY_LIMIT_MS. The stamp lives in localStorage, like
 // the session, so every tab shares one clock: using the site in one tab keeps
 // a background tab signed in too.
-export const AWAY_LIMIT_MS = 30 * 60 * 1000
+const AWAY_LIMIT_MS = 30 * 60 * 1000
 
 // Passed to createClient so we know exactly which keys hold the session.
 export const AUTH_STORAGE_KEY = 'eb-auth'

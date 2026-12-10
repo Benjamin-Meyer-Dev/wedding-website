@@ -31,9 +31,9 @@
      overwrite that pan/zoom (same reason home.css reveals its photo with
      rev-fade). The figure has no transform of its own, so it is free to move,
      and the ::before/::after corner squares ride along with it.
-     Duration matches the .rev* entrance system so the photo lands with the
-     card beside it instead of still fading 400ms after everything settled. */
-  animation: login-photo-in 560ms cubic-bezier(.25, .9, .35, 1) both;
+     Same clock as the .rev* entrance system (--dur-enter) so the photo lands
+     with the card beside it instead of still fading after everything settled. */
+  animation: login-photo-in var(--dur-enter) var(--ease-out) both;
 }
 /* Translate ONLY — deliberately no scale(). Scaling the figure also scales the
    cropped photo inside it, so the compositor rasterises the arch at the
@@ -110,7 +110,7 @@
   flex-direction: column;
   gap: 26px;
   color: var(--text);
-  animation: page-fade 500ms ease 120ms both;
+  animation: page-fade var(--dur-enter) var(--ease-out) 120ms both;
 }
 
 .login-card-head {
@@ -211,7 +211,10 @@
   padding: 14px 16px;
   outline: none;
   text-shadow: 0 0 0 transparent;
-  transition: border-color 200ms ease, background 200ms ease, box-shadow 200ms ease, color 110ms ease, text-shadow 110ms ease;
+  /* color / text-shadow stay at 110ms: they're the password show/hide blur,
+     timed against the 110ms swap in Login.jsx's togglePassword */
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out), color 110ms ease, text-shadow 110ms ease;
   -webkit-appearance: none;
 }
 .field input.is-toggling {
@@ -246,8 +249,8 @@
   pointer-events: none;
   z-index: 2;
   perspective: 280px;
-  transition: color 200ms ease, background 200ms ease, opacity 220ms ease,
-              transform 200ms cubic-bezier(.33, 1, .68, 1);
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 .field-toggle.is-visible { opacity: 1; pointer-events: auto; }
@@ -266,7 +269,7 @@
   transform-style: preserve-3d;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transition: transform 260ms cubic-bezier(.4, 0, .2, 1);
+  transition: transform var(--dur-base) var(--ease-in-out);
 }
 .field-toggle .icon-eye { transform: translate(-50%, -50%) rotateX(0deg); }
 .field-toggle .icon-eye-off { transform: translate(-50%, -50%) rotateX(180deg); }
@@ -294,10 +297,11 @@
   font-size: 12.5px;
   letter-spacing: 0.04em;
   /* translateX(-50%) centring lives in the keyframes (animations own transform) */
-  animation: login-alert-in 360ms cubic-bezier(.33, 1, .68, 1) both;
+  animation: login-alert-in var(--dur-base) var(--ease-out) both;
 }
 .login-alert svg { width: 16px; height: 16px; flex: none; }
-.login-alert--out { animation: login-alert-out 280ms ease both; }
+/* --dur-base (300ms) is also the unmount timer in Login.jsx */
+.login-alert--out { animation: login-alert-out var(--dur-base) var(--ease-out) both; }
 @keyframes login-alert-in {
   from { opacity: 0; transform: translate(-50%, -16px); }
   to   { opacity: 1; transform: translate(-50%, 0); }
@@ -323,7 +327,8 @@
   padding: 16px 24px;
   border-radius: 999px;
   cursor: pointer;
-  transition: background 220ms ease, border-color 220ms ease, transform 140ms ease, box-shadow 220ms ease;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   -webkit-tap-highlight-color: transparent;
   box-shadow: 0 12px 32px -18px rgba(58, 111, 149, 0.55);
 }

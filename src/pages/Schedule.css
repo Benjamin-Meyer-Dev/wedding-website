@@ -23,7 +23,7 @@
      clearance (--content-top) and the shared --scene-bottom gap, and the page
      scrolls. */
   padding: 0 32px;
-  animation: page-rise 460ms cubic-bezier(.4, 0, .2, 1);
+  animation: page-rise var(--dur-enter) var(--ease-out);
 }
 .sched::before,
 .sched::after { content: ''; flex: 1 1 0; }
@@ -223,11 +223,37 @@
 .timeline {
   --marker: 38px;
   --tl-progress: 0;
+  /* how far the line runs on past the first / last circle to its sparkle */
+  --tl-stub: 22px;
   position: relative;
   width: 100%;
   /* Vertical (narrow) timeline: 640px left ~350px of a 1000px column empty. */
   max-width: 720px;
   margin: 0 auto;
+}
+
+/* A sparkle caps each end of the line, as on Our Story (shape and twinkle in
+   App.css). Each layout below places them; this is the look. The first fades
+   in with the first circle, the last once the line has drawn - opacity is
+   animated by both, and the later animation in the list (the fade-in) wins
+   while it runs, then hands back to the twinkle. */
+.timeline::before,
+.timeline::after {
+  content: '';
+  position: absolute;
+  width: var(--line-cap-size);
+  height: var(--line-cap-size);
+  background: var(--accent);
+  -webkit-mask: var(--line-cap-mask) center / contain no-repeat;
+  mask: var(--line-cap-mask) center / contain no-repeat;
+  z-index: 1;
+  animation: line-cap-twinkle 3.2s ease-in-out infinite,
+             comet-in 240ms ease-out 220ms backwards;
+}
+.timeline::after {
+  background: var(--ink-blue);
+  animation: line-cap-twinkle 3.2s ease-in-out -1.6s infinite,
+             comet-in 240ms ease-out 1.02s backwards;
 }
 
 /* The spine. Light (afternoon) -> deep ink (night). */
@@ -243,7 +269,7 @@
     var(--accent) 45%,
     var(--ink-blue) 100%);
   transform-origin: top center;
-  animation: tl-draw-v 900ms cubic-bezier(.33, 1, .68, 1) 120ms both;
+  animation: tl-draw-v 900ms var(--ease-out) 120ms both;
 }
 /* The travelling comet, in two pieces so both can move on the compositor:
    .timeline-progress is the fill (scaled) and .timeline-head the glowing head
@@ -282,6 +308,21 @@
   .tl-node:last-child::before { height: auto; bottom: 0; }
   .tl-node--ceremony::before  { background: var(--accent); }
   .tl-node--reception::before { background: var(--accent-deep); }
+
+  /* The first segment starts --tl-stub above the first circle rather than
+     under it, so the line's top end shows and carries the top sparkle; the
+     margin makes that room under the header. A margin, not padding: the
+     comet's fill and head are positioned from the timeline's padding box.
+     first-of-type, not first-child: the line/comet spans come first. */
+  .timeline { margin-top: var(--tl-stub); }
+  .tl-node:first-of-type::before {
+    top: calc(-1 * var(--tl-stub));
+    height: calc(100% + 21px + var(--tl-stub));
+  }
+  .timeline::before,
+  .timeline::after { left: 19px; }   /* the line's centre: left 18px + 2px/2 */
+  .timeline::before { top: calc(-1 * var(--tl-stub)); translate: -50% -50%; }
+  .timeline::after  { bottom: 0; translate: -50% 50%; background: var(--accent-deep); }
 
   /* Vertical comet — mirror of the horizontal one: a glowing fill travels DOWN
      the spine to the active circle, with a pulsing head. Its length is driven by
@@ -332,7 +373,7 @@
   outline: none;
   /* kill the mobile tap flash — a big translucent blue box over the card */
   -webkit-tap-highlight-color: transparent;
-  animation: tl-pop 620ms cubic-bezier(.33, 1, .68, 1) backwards;
+  animation: tl-pop var(--dur-enter) var(--ease-out) backwards;
   animation-delay: calc(var(--i) * 80ms + 220ms);
 }
 .tl-node:last-child { padding-bottom: 0; }
@@ -357,11 +398,11 @@
   color: var(--accent);
   box-shadow: 0 6px 16px -8px rgba(21, 50, 74, 0.5);
   z-index: 1;
-  transition: transform .5s cubic-bezier(.33, 1, .68, 1),
-              box-shadow .5s ease,
-              background .5s ease,
-              border-color .5s ease,
-              color .5s ease;
+  transition: transform var(--dur-slow) var(--ease-out),
+              box-shadow var(--dur-slow) var(--ease-out),
+              background var(--dur-slow) var(--ease-out),
+              border-color var(--dur-slow) var(--ease-out),
+              color var(--dur-slow) var(--ease-out);
 }
 .tl-marker svg { width: 18px; height: 18px; }
 .tl-node--reception .tl-marker {
@@ -504,7 +545,7 @@
     border: 0; /* drop the glass hairline so the photo bleeds to the edge */
     border-radius: 28px;
     overflow: hidden;
-    animation: stage-in 620ms cubic-bezier(.33, 1, .68, 1) 60ms both;
+    animation: stage-in var(--dur-enter) var(--ease-out) 60ms both;
   }
 
   .timeline {
@@ -518,15 +559,18 @@
     padding: var(--tl-pad-top) 0 12px;
   }
 
+  /* The line runs --tl-stub past the outer edge of the first and last circles
+     (it used to stop at their centres, hidden under them), so both ends show,
+     each capped by a sparkle. The comet still spans centre to centre. */
   .timeline-line {
-    left: calc(50% / var(--tl-count));
-    right: calc(50% / var(--tl-count));
+    left: calc(50% / var(--tl-count) - var(--marker) / 2 - var(--tl-stub));
+    right: calc(50% / var(--tl-count) - var(--marker) / 2 - var(--tl-stub));
     top: calc(var(--tl-pad-top) + var(--marker) / 2 - 1px);
     bottom: auto;
     width: auto;
     height: 2px;
     transform-origin: left center;
-    animation: tl-draw-h 1000ms cubic-bezier(.33, 1, .68, 1) 120ms both;
+    animation: tl-draw-h 1000ms var(--ease-out) 120ms both;
     background: linear-gradient(90deg,
       var(--accent-soft) 0%,
       var(--accent) 45%,
@@ -559,6 +603,14 @@
     height: 0;
     transform: translateX(calc(var(--tl-progress) * 100%));
   }
+
+  .timeline::before,
+  .timeline::after {
+    top: calc(var(--tl-pad-top) + var(--marker) / 2);
+    translate: -50% -50%;
+  }
+  .timeline::before { left: calc(50% / var(--tl-count) - var(--marker) / 2 - var(--tl-stub)); }
+  .timeline::after  { right: calc(50% / var(--tl-count) - var(--marker) / 2 - var(--tl-stub)); translate: 50% -50%; }
 
   .tl-node {
     flex: 1 1 0;
@@ -604,6 +656,7 @@
 @media (max-width: 1200px) {
   .sched-legend { display: none; }
   .tl-node--reception::before { background: var(--accent); }
+  .timeline::after { background: var(--accent); }
   .tl-node--reception .tl-marker { border-color: var(--accent); color: var(--accent); }
   .tl-node--reception .tl-time,
   .tl-node--reception .tl-card-phase,

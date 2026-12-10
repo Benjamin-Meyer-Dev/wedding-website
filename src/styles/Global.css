@@ -1,12 +1,10 @@
 /* ---------- Design tokens ---------- */
 :root {
-  /* Canvas — powder blue takes the lead; cream is a sparing accent only */
+  /* Canvas — powder blue */
   --powder: #d8e4ec;
-  --powder-soft: #e3edf4;
   --powder-mist: #eef4f9;
   --powder-deep: #c3d6e2;
   --bg: var(--powder);
-  --bg-cream: #fefcf7;
 
   /* Blue accent scale */
   --accent: #3a6f95;
@@ -26,14 +24,8 @@
      nav, and card shares the same surface colour. */
   --glass-bg: #ffffff;
   --glass-bg-hover: #eef4f9;
-  --glass-bg-deep: #ffffff;
   --glass-border: rgba(255, 255, 255, 0.7);
-  --glass-border-strong: rgba(58, 111, 149, 0.4);
   --glass-shadow: 0 26px 60px -22px rgba(21, 50, 74, 0.32);
-  /* Lower blur radius — backdrop-filter is the most expensive thing the
-     page does on each frame, especially when there are moving orbs
-     behind. Smaller blur = cheaper sample = smoother animations. */
-  --glass-blur: 12px;
 
   /* Hairline rules */
   --rule: rgba(58, 111, 149, 0.4);
@@ -59,6 +51,36 @@
   /* One "design pixel" — see the laptop tier just below. A plain 1px except
      on desktop windows shorter than the one the layout was drawn on. */
   --dp: 1px;
+
+  /* ---------- Motion ----------
+     One vocabulary for every animation on the site, so a hover, a card
+     flipping, a page arriving and the curtain all move with the same hand.
+     Pick the duration by HOW MUCH is moving, never by feel in isolation:
+       --dur-fast     200ms  colour, background, border, shadow and opacity
+                             feedback (hover, focus), small icon nudges, presses
+       --dur-base     300ms  small state changes: card lifts, toggles, toasts,
+                             dialogs, the menu drawer
+       --dur-slow     500ms  big moves: card flips, carousels, the lightbox,
+                             the page curtain
+       --dur-enter    720ms  content arriving as a scene opens
+       --dur-release  600ms  letting go of a hover (with --ease-release)
+     And the curve by WHAT the motion is:
+       --ease-out      arriving or responding: the default for nearly all of it.
+                       easeOutCubic, quick off the mark but with a long, even
+                       settle, so nothing looks like it snaps into place
+       --ease-in-out   something already on screen travelling somewhere else,
+                       or a wipe (the curtain, mask and rule reveals)
+       --ease-release  hover-off: an even settle rather than a pop back
+     No curve here overshoots (no control point past 1): the site never
+     springs past its mark and settles back. */
+  --ease-out: cubic-bezier(.33, 1, .68, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-release: cubic-bezier(.25, .46, .45, .94);
+  --dur-fast: 200ms;
+  --dur-base: 300ms;
+  --dur-slow: 500ms;
+  --dur-enter: 720ms;
+  --dur-release: 600ms;
 }
 
 /* ---- Laptop screens ----

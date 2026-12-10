@@ -17,7 +17,7 @@ import './styles/App.css'
 // homepage are what a guest actually waits for, so they stay in the initial
 // bundle; the rest is fetched in the background once the intro has played (see
 // the prefetch effect below), and in the worst case a navigation has the
-// curtain's 380ms cover to finish the fetch behind.
+// curtain's 500ms cover to finish the fetch behind.
 const LOADERS = {
   story: () => import('./pages/Story.jsx'),
   party: () => import('./pages/WeddingParty.jsx'),
@@ -54,11 +54,18 @@ function readStoredPage() {
 const writeStoredPage = (page) => { try { sessionStorage.setItem(PAGE_KEY, page) } catch {} }
 const clearStoredPage = () => { try { sessionStorage.removeItem(PAGE_KEY) } catch {} }
 
-const COVER_MS = 380
-const REVEAL_MS = 420
+// The curtain's sweep in and out: --dur-slow (Global.css), the step every
+// big move on the site uses. Handed to the CSS as --curtain-cover /
+// --curtain-reveal, so the animation and the timers below share one number.
+const COVER_MS = 500
+const REVEAL_MS = 500
 // Longest the shut curtain waits for the incoming scene to be drawable (see
 // SceneReady.js). Warm, it's ~100ms; the cap is for a first visit on a phone.
 const SCENE_WAIT_MS = 900
+// Signing in is the guest's way into the site, not just another page change:
+// the shut curtain holds its E & B at least this long (alongside the scene
+// wait, not after it) so the monogram is read rather than flashed past.
+const SIGN_IN_HOLD_MS = 500
 // The same wait under the loading screen. A little longer: it is the visit's
 // first draw of anything photographic, and the mark is still on screen.
 const INTRO_WAIT_MS = 1200
@@ -66,8 +73,11 @@ const INTRO_WAIT_MS = 1200
 // mark is about half gone, so the two overlap briefly rather than the page
 // building in underneath a monogram that is still mostly there.
 const INTRO_RELEASE_MS = 240
-// From the loader leaving to the first scene's entrance having finished.
-const INTRO_SETTLE_MS = 800
+// From the loader leaving to the first scene's entrance having finished. The
+// homepage's last entrance starts ~740ms after its release and runs for
+// --dur-enter (720ms); the loader leaves 360ms after that release.
+const INTRO_SETTLE_MS = 1100
+const CURTAIN_TIMING = { '--curtain-cover': `${COVER_MS}ms`, '--curtain-reveal': `${REVEAL_MS}ms` }
 // Sentinel `pending` target: the curtain is covering the LOGIN, and at the
 // midpoint it swaps the auth gate to the app instead of switching pages.
 const ENTER_APP = '__enter-app__'
@@ -202,9 +212,13 @@ export default function App() {
     }
     if (phase === 'swapped') {
       const ctl = new AbortController()
-      waitForScene(appRef.current, { maxMs: SCENE_WAIT_MS, signal: ctl.signal })
-        .then(() => { if (!ctl.signal.aborted) setPhase('reveal') })
-      return () => ctl.abort()
+      const hold = pending === ENTER_APP ? SIGN_IN_HOLD_MS : 0
+      let holdTimer = 0
+      Promise.all([
+        waitForScene(appRef.current, { maxMs: SCENE_WAIT_MS, signal: ctl.signal }),
+        new Promise((resolve) => { holdTimer = setTimeout(resolve, hold) }),
+      ]).then(() => { if (!ctl.signal.aborted) setPhase('reveal') })
+      return () => { ctl.abort(); clearTimeout(holdTimer) }
     }
     if (phase === 'reveal') {
       const t = setTimeout(() => { setPhase('idle'); setPending(null) }, REVEAL_MS)
@@ -241,7 +255,7 @@ export default function App() {
   const handleIntroDone = useCallback(() => setIntro('done'), [])
   const introDone = intro === 'done'
 
-  // The first scene's entrance runs ~1.2s from its release, so it is still
+  // The first scene's entrance runs ~1.5s from its release, so it is still
   // building in when the loader goes. The email prompt dims the whole page,
   // so it waits for the entrance to finish. (After a sign-in this is long
   // past, and the prompt opens under the curtain as before.)
@@ -271,7 +285,7 @@ export default function App() {
   const navigate = useCallback((target) => {
     if (target === latest.current.page || latest.current.phase !== 'idle') return
     // Ask for the chunk at click time as well as on idle: on a cold cache the
-    // curtain's 380ms cover then doubles as the loading window.
+    // curtain's 500ms cover then doubles as the loading window.
     if (LOADERS[target]) LOADERS[target]().catch(() => {})
     setPending(target)
     setPhase('cover')
@@ -314,7 +328,7 @@ export default function App() {
   const held = veiled || phase === 'swapped'
 
   const curtain = phase !== 'idle' ? (
-    <div className={`curtain curtain--${phase}`} aria-hidden="true">
+    <div className={`curtain curtain--${phase}`} style={CURTAIN_TIMING} aria-hidden="true">
       <div className="curtain-iris" />
       <div className="curtain-mono">
         <span className="curtain-mono-row"><span>E</span><span className="amp">&amp;</span><span>B</span></span>

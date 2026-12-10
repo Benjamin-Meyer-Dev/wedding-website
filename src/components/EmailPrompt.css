@@ -9,7 +9,7 @@
   /* a flat tint, no backdrop-filter: blurring the full screen (with the
      animated orbs behind it) re-rasterised every frame of the fade in/out */
   background: rgba(21, 50, 74, 0.44);
-  animation: elp-fade 280ms ease-out;
+  animation: elp-fade var(--dur-base) var(--ease-out);
 }
 @keyframes elp-fade {
   from { opacity: 0; }
@@ -19,11 +19,11 @@
 /* exit: the overlay fades while the card eases back a touch; `both` holds the
    final frame until the component unmounts (320ms timer in the JSX) */
 .elp-overlay--out {
-  animation: elp-fade-out 300ms ease-out both;
+  animation: elp-fade-out var(--dur-base) var(--ease-out) both;
   pointer-events: none; /* no taps during the goodbye */
 }
 .elp-overlay--out .elp-card {
-  animation: elp-sink 300ms cubic-bezier(.33, 1, .68, 1) both;
+  animation: elp-sink var(--dur-base) var(--ease-out) both;
 }
 @keyframes elp-fade-out {
   from { opacity: 1; }
@@ -45,9 +45,9 @@
      (height:auto can't animate), so the card glides when the form swaps to
      the short "Sent!" note instead of snapping. */
   overflow: hidden;
-  transition: height 480ms cubic-bezier(.33, 1, .68, 1),
-              width 480ms cubic-bezier(.33, 1, .68, 1);
-  animation: elp-rise 280ms cubic-bezier(.2, .8, .3, 1);
+  transition: height var(--dur-slow) var(--ease-out),
+              width var(--dur-slow) var(--ease-out);
+  animation: elp-rise var(--dur-base) var(--ease-out);
 }
 /* the short "Sent!" note needs far less room — the card narrows to match */
 .elp-card--sent { width: min(280px, 100%); }
@@ -112,7 +112,7 @@
   padding: 13px 16px;
   outline: none;
   -webkit-appearance: none;
-  transition: border-color 200ms ease, box-shadow 200ms ease;
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .elp-field input::placeholder { color: var(--text-muted); }
 .elp-field input:focus {
@@ -150,7 +150,8 @@
   text-transform: uppercase;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background .2s ease, border-color .2s ease, color .2s ease, opacity .2s ease;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .elp-btn svg { width: 14px; height: 14px; }
 .elp-btn:hover:not(:disabled) { background: var(--accent-deep); border-color: var(--accent-deep); }
@@ -173,7 +174,7 @@
   gap: 10px;
   padding: 18px 0 14px;
   color: var(--accent-deep);
-  animation: elp-rise 360ms cubic-bezier(.33, 1, .68, 1);
+  animation: elp-rise var(--dur-base) var(--ease-out);
 }
 .elp-sent svg { width: 28px; height: 28px; }
 .elp-sent p {

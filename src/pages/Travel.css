@@ -29,7 +29,7 @@
 
 .travel-inner {
   /* gentle fade + lift on entry, like the RSVP cards */
-  animation: page-rise 460ms cubic-bezier(.4, 0, .2, 1);
+  animation: page-rise var(--dur-enter) var(--ease-out);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -64,7 +64,7 @@
   /* No overflow:hidden here - it would clip the hover-shadow layer. The map
      rounds its own corners instead (the only child that reaches the edge). */
   --tv-hover-rgb: 58, 111, 149;
-  transition: transform 380ms cubic-bezier(.33, 1, .68, 1);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 .tv-venue--ceremony  { --tv-hover-rgb: 74, 128, 165; }
 .tv-venue--reception { --tv-hover-rgb: 45, 90, 122; }
@@ -79,7 +79,7 @@
   pointer-events: none;
   box-shadow: 0 44px 84px -34px rgba(var(--tv-hover-rgb), 0.55);
   opacity: 0;
-  transition: opacity 380ms ease;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 /* pointer-only, so a tap on a phone doesn't leave the card stuck lifted */
 @media (hover: hover) {
@@ -137,7 +137,7 @@
      expensive thing this page did — and the 0.92 -> 1 shift was barely
      visible. The card's lift still carries the hover. */
   filter: saturate(0.94);
-  transition: opacity 600ms ease;
+  transition: opacity var(--dur-slow) var(--ease-out);
 }
 .tv-map iframe.is-loaded { opacity: 1; }
 /* the placeholder pin is fully hidden under a loaded map; stop it bobbing */
@@ -244,14 +244,15 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 200ms cubic-bezier(.33, 1, .68, 1),
-              background 200ms ease, border-color 200ms ease,
-              box-shadow 200ms ease, color 200ms ease, filter 200ms ease;
+  transition: transform var(--dur-fast) var(--ease-out),
+              background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+              filter var(--dur-fast) var(--ease-out);
 }
 .tv-action svg {
   width: var(--icon-inline);
   height: var(--icon-inline);
-  transition: transform 200ms cubic-bezier(.33, 1, .68, 1);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 /* pointer-only: the button's icon perks up under the cursor */
 /* ---------------- Sections ---------------- */
@@ -312,6 +313,8 @@
    the time and cue drop to a second line instead of the names ellipsing. A
    stacked card still tells a guest where they're driving; "St. A..." doesn't. */
 .tv-route {
+  /* each card picks its own layout from its own width - see @container below */
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -325,8 +328,8 @@
   box-shadow: 0 14px 28px -16px rgba(58, 111, 149, 0.7);
   color: #fff;
   text-decoration: none;
-  transition: transform 220ms cubic-bezier(.33, 1, .68, 1),
-              background 200ms ease, box-shadow 220ms ease;
+  transition: transform var(--dur-fast) var(--ease-out),
+              background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .tv-route-pair {
   display: inline-flex;
@@ -381,12 +384,17 @@
 .tv-route-cta svg { width: 12px; height: 12px; }
 .tv-route:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-/* The smallest phones, where even one full-width card is under --route-min and
-   there is no column left to drop. The time and the cue move under the names
-   instead, which hands the pair the whole width of the card - about 90px more
-   than it had sitting beside them - and that carries the longest pair down to a
-   320px screen. */
-@media (max-width: 380px) {
+/* Phones, where one full-width card is under --route-min and there is no
+   column left to drop. The time and the cue move under the names instead,
+   which hands the pair the whole width of the card - about 90px more than it
+   had sitting beside them - and that carries the longest pair down to a 320px
+   screen. Keyed off the CARD's width (the .tv-route container), not the
+   viewport: a viewport breakpoint left a band of phones (~380-408px, e.g. a
+   393px iPhone) where only the longest pairs wrapped and the grid read as
+   mismatched. Here every card stacks together or none do. The 306px is the
+   344px --route-min less the card's 18px padding and 1px border each side -
+   a container query measures the content box, and can't read a var. */
+@container (width < 306px) {
   .tv-route-meta {
     flex-direction: row;
     align-items: center;

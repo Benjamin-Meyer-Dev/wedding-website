@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Camera, ChevronDown } from 'lucide-react'
 import Lightbox from '../components/Lightbox.jsx'
+import { retryImage } from '../lib/RetryImage.js'
 import './Story.css'
 
 // Milestone photos live in src/assets, named after the milestone. Keyed by
@@ -906,7 +907,7 @@ function Favourites({ photos, sizes }) {
                     /* width/height only set the box's proportions before the
                        file arrives - CSS sizes it - so the stack is a pile of
                        prints from the first frame, not a pile of empty mounts. */
-                    ? <img src={src} width={sizes[i]?.[0]} height={sizes[i]?.[1]} alt="" loading="lazy" draggable={false} />
+                    ? <img src={src} width={sizes[i]?.[0]} height={sizes[i]?.[1]} alt="" loading="lazy" draggable={false} onError={retryImage} />
                     : (
                       /* The stand-in sits INSIDE the mount rather than replacing
                          it, so an empty wall previews the real one - white
@@ -944,6 +945,11 @@ function Favourites({ photos, sizes }) {
 export default function Story() {
   const ref = useRef(null)
   useEffect(() => { if (ref.current) ref.current.scrollTop = 0 }, [])
+  // Milestones whose photo still failed after every retry. They show the
+  // themed camera tile, like a year with no photo yet, rather than the
+  // browser's broken image (an empty card with the alt text in its corner).
+  const [failed, setFailed] = useState(() => new Set())
+  const giveUp = (i) => setFailed((prev) => new Set(prev).add(i))
 
   return (
     <section className="scene story" ref={ref}>
@@ -959,13 +965,14 @@ export default function Story() {
           {STORY.map((s, i) => {
             const file = s.file ?? s.title
             const size = PHOTO_SIZES[file]
+            const shown = s.photo && !failed.has(i)
             return (
             <article
               className={`story-item${i % 2 ? ' story-item--right' : ''} rev-fade`}
               style={{ '--rd': `${180 + i * 50}ms`, '--i': `${i}`, '--n': `${STORY.length}` }}
               key={i}
             >
-              <figure className={`story-photo${s.photo ? '' : ` story-photo--empty tone-${i % 3}`}`}>
+              <figure className={`story-photo${shown ? '' : ` story-photo--empty tone-${i % 3}`}`}>
                 {/* Deliberately not loading="lazy". This page scrolls inside
                     `.scene.story`, not the window, so the browser only starts a
                     lazy photo about a screen ahead - on a phone connection a
@@ -974,7 +981,7 @@ export default function Story() {
                     still with lazy images in a nested scroller). There are only
                     ten, so they all start downloading on arrival instead, in
                     page order, and are there by the time they're scrolled to. */}
-                {s.photo
+                {shown
                   ? <img
                       src={s.photo}
                       srcSet={photoSrcSet(file, size?.[0])}
@@ -982,14 +989,16 @@ export default function Story() {
                       alt={s.title || s.date}
                       decoding="async"
                       draggable={false}
+                      onError={(e) => retryImage(e, () => giveUp(i))}
                       className={size ? 'is-sized' : undefined}
                       style={size ? { '--ar': size[0] / size[1] } : undefined}
                     />
                   : <Camera aria-hidden="true" />}
               </figure>
-              <span className="story-dot" aria-hidden="true" />
               <div className="story-content">
-                <span className="story-date">{s.date}</span>
+                {/* The dot rides inside the date so it sits level with it,
+                    wherever the text block lands (see .story-dot). */}
+                <span className="story-date"><span className="story-dot" aria-hidden="true" />{s.date}</span>
                 {s.text && <p className="story-text">{s.text}</p>}
               </div>
             </article>

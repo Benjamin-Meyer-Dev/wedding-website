@@ -45,7 +45,7 @@
      motion the guest just saw. Only the photo used to fade, so the empty arch
      and its shadow appeared first and the picture filled in after it.
      Translate only, for the reason given on login-photo-in. */
-  animation: home-photo-in 560ms cubic-bezier(.25, .9, .35, 1) 40ms both;
+  animation: home-photo-in var(--dur-enter) var(--ease-out) 40ms both;
 }
 @keyframes home-photo-in {
   from { opacity: 0; transform: translateY(18px); }

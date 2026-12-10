@@ -13,7 +13,7 @@
   color: var(--text-soft);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color .2s ease, background .2s ease;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .stg-close svg { width: 18px; height: 18px; }
 .stg-close:hover:not(:disabled) { color: var(--accent); background: rgba(58, 111, 149, 0.08); }
@@ -83,7 +83,7 @@
   text-transform: uppercase;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color .2s ease, background .2s ease;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .stg-show svg { width: 15px; height: 15px; }
 .stg-show:hover { color: var(--accent); background: rgba(58, 111, 149, 0.08); }

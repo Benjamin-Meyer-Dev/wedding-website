@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import heroPhoto from '../assets/HomePage.jpg'
+import { retryImage } from '../lib/RetryImage.js'
 import './Home.css'
 
 const WEDDING_DATE = new Date('2027-05-29T14:00:00-04:00') // Sat May 29, 2027
@@ -69,6 +70,7 @@ export default function Home() {
               fetchpriority="high"
               decoding="async"
               draggable={false}
+              onError={retryImage}
             />
           </span>
         </figure>

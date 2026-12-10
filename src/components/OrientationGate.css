@@ -24,7 +24,7 @@
       radial-gradient(circle at 20% 8%, var(--powder-mist) 0%, transparent 55%),
       radial-gradient(circle at 88% 92%, var(--powder-deep) 0%, transparent 60%),
       var(--powder);
-    animation: og-in 320ms ease-out both;
+    animation: og-in var(--dur-base) var(--ease-out) both;
   }
 }
 
@@ -51,7 +51,7 @@
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: 0 14px 30px -14px rgba(21, 50, 74, 0.35);
-  animation: og-upright 900ms cubic-bezier(.22, .9, .3, 1) 120ms both;
+  animation: og-upright var(--dur-enter) var(--ease-out) 120ms both;
 }
 @keyframes og-upright {
   from { opacity: 0; transform: rotate(-86deg); }
