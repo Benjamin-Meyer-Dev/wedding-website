@@ -83,4 +83,7 @@ any hardcoded content needs to move behind auth. For most weddings: leave as-is.
 - Since `0011_menu_dietary_prefs.sql`: `rsvps.meal_choice` is beef / chicken / pasta,
   and dietary checkboxes live in `rsvps.dietary_prefs` (text array). Run it
   before deploying the matching RSVP page, or saves fail.
+- `0012_drop_stray_meal_check.sql` drops `rsvps_meal_choice_check`, an inline
+  check from the live table's original creation (not in any repo migration) that
+  still held the old meal list and rejected `pasta` after 0011.
 - The only billing surface is Supabase; no Storage / Edge Functions / Realtime in use.

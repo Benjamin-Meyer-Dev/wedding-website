@@ -40,9 +40,9 @@ const MEAL_PHOTO_SRCS = MEAL_PHOTOS.map((o) => o.image)
 // Stored as an array in rsvps.dietary_prefs, always in this order.
 const DIETARY_OPTIONS = [
   { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'vegan', label: 'Vegan' },
   { value: 'gluten_free', label: 'Gluten-free' },
   { value: 'dairy_free', label: 'Dairy-free' },
-  { value: 'vegan', label: 'Vegan' },
 ]
 
 // Pasta is the only meat-free main, so ticking either of these picks it for
@@ -281,6 +281,8 @@ export default function Rsvp() {
     s.running = false
     setSaving(false)
     setSaveError(error)
+    // The browser's own log line is only "400"; this one carries the reason.
+    if (error) console.error('RSVP save failed:', error.code, error.message, error.details ?? '')
     if (sent) {
       setSaved(savedRef.current)
       setSavedAt(Date.now())
