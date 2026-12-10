@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, CircleAlert } from 'lucide-react'
+import { Eye, EyeOff, CircleAlert, Check } from 'lucide-react'
 import heroPhoto from '../assets/HomePage.jpg'
 import { supabase } from '../lib/Supabase'
 import { forgetPassword, rememberPassword } from '../lib/RememberedPassword.js'
@@ -14,8 +14,29 @@ const USERNAME_DOMAIN = 'wedding.local'
 // in sync with slug() in that script and in supabase/create-household-logins.sql.
 const normalizeUsername = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 64)
 
+// The last username that signed in on this device with "Remember my username"
+// ticked, so a returning guest only types their password. localStorage, unlike
+// the password (RememberedPassword.js): a username isn't a secret, and it has
+// to outlive the tab, sign-out and the idle logout (clearStoredAuth leaves
+// it alone).
+const USERNAME_KEY = 'eb:username'
+const readSavedUsername = () => {
+  try {
+    return localStorage.getItem(USERNAME_KEY) ?? ''
+  } catch {
+    return '' // storage blocked — the guest types it instead
+  }
+}
+const saveUsername = (u) => {
+  try {
+    if (u) localStorage.setItem(USERNAME_KEY, u)
+    else localStorage.removeItem(USERNAME_KEY)
+  } catch {}
+}
+
 export default function Login() {
-  const [username, setUsername] = useState('')
+  const [username, setUsername] = useState(readSavedUsername)
+  const [rememberUsername, setRememberUsername] = useState(true)
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [pwAnimating, setPwAnimating] = useState(false)
@@ -60,7 +81,11 @@ export default function Login() {
     if (authError) {
       forgetPassword()
       showAlert('Invalid username or password.')
+      return
     }
+    // only after a sign-in that worked, so a typo is never remembered; with
+    // the box unticked, forget any username saved before
+    saveUsername(rememberUsername ? cleanUsername : '')
   }
 
   return (
@@ -143,6 +168,17 @@ export default function Login() {
                 <EyeOff className="icon-eye-off" />
               </button>
             </div>
+          </label>
+
+          <label className="login-remember rev" style={{ '--rd': '450ms' }}>
+            <input
+              type="checkbox"
+              className="login-remember-input"
+              checked={rememberUsername}
+              onChange={(e) => setRememberUsername(e.target.checked)}
+            />
+            <span className="login-remember-box" aria-hidden="true"><Check /></span>
+            <span className="login-remember-lbl">Remember my username</span>
           </label>
 
           <button type="submit" className="login-btn rev" style={{ '--rd': '480ms' }} disabled={loading}>

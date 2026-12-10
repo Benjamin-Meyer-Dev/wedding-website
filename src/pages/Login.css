@@ -276,6 +276,66 @@
 .field-toggle.is-shown .icon-eye { transform: translate(-50%, -50%) rotateX(-180deg); }
 .field-toggle.is-shown .icon-eye-off { transform: translate(-50%, -50%) rotateX(0deg); }
 
+/* ---------- Remember username ----------
+   A real checkbox (visually hidden but still focusable and announced) behind
+   a drawn box, matching the RSVP dietary boxes. The label is the hit area, so
+   tapping the words toggles it too; min-height keeps it a 24px target. */
+.login-remember {
+  position: relative; /* holds the hidden checkbox */
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.login-remember-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.login-remember-box {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--rule);
+  background: #fff;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.login-remember-box svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+  opacity: 0;
+  transform: scale(0.5) rotate(-20deg);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+@media (hover: hover) {
+  .login-remember:hover .login-remember-box { border-color: var(--accent); }
+}
+.login-remember-input:focus-visible + .login-remember-box {
+  outline: 2px solid rgba(58, 111, 149, 0.4);
+  outline-offset: 2px;
+}
+.login-remember-input:checked + .login-remember-box { background: var(--accent); border-color: var(--accent); }
+.login-remember-input:checked + .login-remember-box svg { opacity: 1; transform: none; }
+.login-remember-lbl {
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--text-soft);
+}
+
 /* ---------- Error alert: a pill that drops in at the top of the screen ---------- */
 .login-alert {
   position: fixed;
@@ -407,8 +467,8 @@
        way and the scene scrolls instead. --login-avail is the viewport less
        the scene's 26px padding, the 36px head, the 8px gap, the figure's
        own 16px top and bottom margins and the form
-       (214px here; the tiers below restate it for their smaller forms). */
-    --login-avail: calc(100dvh - 316px);
+       (250px here; the tiers below restate it for their smaller forms). */
+    --login-avail: calc(100dvh - 352px);
     min-height: min(832px, calc((100vw - 32px) * 1.3), max(240px, var(--login-avail)));
     overflow: hidden;
     border-radius: 50% 50% 20px 20px / 30% 30% 20px 20px;
@@ -484,7 +544,7 @@
   /* Phones should fit without scrolling: drop the tall portrait floor and
      let the arch compress to the viewport (still capped at natural crop). */
   .login-figure {
-    --login-avail: calc(100dvh - 280px); /* 178px form */
+    --login-avail: calc(100dvh - 314px); /* 212px form */
     min-height: min(320px, max(240px, var(--login-avail)));
   }
   /* At 12px, "Save the Date" and the date don't fit on one line beside the
@@ -508,7 +568,7 @@
    form so the arch keeps as much height as possible before the scene has
    to start scrolling. */
 @media (max-width: 1200px) and (max-height: 560px) {
-  .login-figure { --login-avail: calc(100dvh - 264px); } /* 162px form */
+  .login-figure { --login-avail: calc(100dvh - 294px); } /* 192px form */
   .login-form { gap: 6px; }
   .field { gap: 2px; }
   .field input { padding: 7px 12px; }
