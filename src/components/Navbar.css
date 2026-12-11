@@ -5,7 +5,8 @@
   transform: translateX(-50%);
   width: min(96%, 1120px);
   z-index: 30;
-  animation: topbar-in var(--dur-enter) var(--ease-out);
+  animation: page-fade var(--dur-enter) var(--ease-fade),
+             topbar-in var(--dur-enter) var(--ease-out);
   /* Grey hairline (--text-soft tinted; not the near-white --glass-border) so
      the bar stays defined when it floats over white content — otherwise it's
      white-on-white.
@@ -15,9 +16,10 @@
   --topbar-border: rgba(74, 81, 97, 0.45);
 }
 
+/* Movement only: the fade is page-fade, beside it (see --ease-fade). */
 @keyframes topbar-in {
-  from { opacity: 0; transform: translate(-50%, -8px); }
-  to   { opacity: 1; transform: translate(-50%, 0); }
+  from { transform: translate(-50%, -8px); }
+  to   { transform: translate(-50%, 0); }
 }
 
 .topbar-inner {
@@ -131,6 +133,8 @@
   text-transform: uppercase;
   cursor: pointer;
   border-radius: 999px;
+  /* the browser's own grey press box; the :active rules below draw the press */
+  -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .topbar-link::after {
@@ -153,6 +157,12 @@
   color: var(--accent);
 }
 .topbar-link.is-active::after { transform: translateX(-50%) scaleX(1); }
+/* Pressed: the hover chip, so a touch screen (which has no hover) gets the
+   same look under a finger instead of the browser's grey box. */
+.topbar-link:active {
+  color: var(--ink-blue);
+  background: var(--glass-bg-hover);
+}
 
 .topbar-right {
   justify-self: end;
@@ -178,11 +188,18 @@
   white-space: nowrap;
   cursor: pointer;
   border-radius: 999px;
+  -webkit-tap-highlight-color: transparent; /* pressed look below instead */
   transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
 .topbar-signout:hover {
   color: var(--accent);
   background: rgba(255, 255, 255, 0.45);
+}
+/* The hover's white wash doesn't show on the white bar, so a press gets the
+   page links' powder chip. */
+.topbar-signout:active {
+  color: var(--accent);
+  background: var(--glass-bg-hover);
 }
 .topbar-signout svg {
   width: 16px;
@@ -215,7 +232,11 @@
   position: relative;
   color: var(--ink-blue);
   border-radius: 999px;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
 }
+/* Pressed: a round powder chip behind the lines, not the browser's grey box. */
+.topbar-burger:active { background: var(--glass-bg-hover); }
 .topbar-burger span {
   position: absolute;
   left: 50%;
@@ -345,6 +366,9 @@
      labels overlapping at high zoom) instead of the panel scrolling. Hold every
      row at its natural height and let .topbar-drawer-inner scroll. */
   flex-shrink: 0;
+  /* A press-and-hold drew the browser's own grey box over the row; the
+     :active rules further down draw the press in the menu's own style. */
+  -webkit-tap-highlight-color: transparent;
   transition: color var(--dur-fast) var(--ease-out),
               background var(--dur-fast) var(--ease-out);
 }
@@ -428,6 +452,22 @@
   color: var(--ink-blue);
   transform: translateX(2px) rotate(0);
 }
+
+/* Pressed. The menu is mostly used on touch screens, which have no hover, so
+   this is the feedback a finger gets: the powder chip the desktop links use,
+   the accent colour and the accent bar - the menu's own selected look. After
+   the rules above so it wins over a hover and over the current page's row. */
+.topbar-drawer-link:active {
+  color: var(--accent);
+  background: var(--glass-bg-hover);
+}
+.topbar-drawer-link:active::before {
+  height: 60%;
+  opacity: 1;
+}
+.topbar-drawer-link:active .topbar-drawer-link-icon { color: var(--accent-deep); }
+.topbar-drawer-link.is-signout:active,
+.topbar-drawer-link.is-signout:active .topbar-drawer-link-icon { color: var(--ink-blue); }
 
 @media (max-width: 1200px) {
   .topbar { width: min(94%, 920px); } /* top comes from --nav-top (global.css) */

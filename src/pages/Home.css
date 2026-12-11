@@ -45,11 +45,13 @@
      motion the guest just saw. Only the photo used to fade, so the empty arch
      and its shadow appeared first and the picture filled in after it.
      Translate only, for the reason given on login-photo-in. */
-  animation: home-photo-in var(--dur-enter) var(--ease-out) 40ms both;
+  animation: page-fade var(--dur-enter) var(--ease-fade) 40ms both,
+             home-photo-in var(--dur-enter) var(--ease-out) 40ms both;
 }
+/* Movement only: the fade is page-fade, beside it (see --ease-fade). */
 @keyframes home-photo-in {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: none; }
+  from { transform: translateY(18px); }
+  to   { transform: none; }
 }
 .home-figure-glow {
   position: absolute;
@@ -83,12 +85,15 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* zoom slightly to buy pan room (the frame is the photo's native aspect,
-     so unzoomed there'd be nothing to pan), then slide the couple LEFT + UP.
-     Percentages (of the img's own box), not px: the pan scales with the
-     frame, so it can never out-run the zoom slack (max safe ≈ 6.5% each
-     axis at scale 1.15) and bare an edge on short viewports. */
-  transform: scale(1.15) translate(-6.4%, -5.2%);
+  /* Zoom to buy pan room (the frame is the photo's native aspect, so unzoomed
+     there'd be nothing to pan), then slide the couple LEFT + UP to centre
+     them. They stand in the photo's lower half (heads ~39% down, feet ~95%),
+     so centring them needs this much zoom: at 1.4 the pan runs out with the
+     photo's bottom edge on the frame's, leaving the heads ~15% from the top
+     and the feet ~7% from the bottom. Percentages (of the img's own box), not
+     px: the pan scales with the frame, so it can never out-run the zoom slack
+     (max safe ≈ 14.3% each axis at scale 1.4) and bare an edge. */
+  transform: scale(1.4) translate(-6.4%, -14%);
 }
 
 /* ---------- Copy column ---------- */
@@ -134,7 +139,7 @@
 }
 .home-amp {
   display: block;
-  margin: 2px 0 2px calc(54 * var(--dp));
+  margin: 2px 0; /* flush left with the names */
   line-height: 0.8;
 }
 .home-amp > span {
@@ -146,15 +151,16 @@
 }
 
 .home-rule {
-  width: calc(110 * var(--dp));
+  width: 75%; /* of the copy column (.home-head is display: contents here) */
   height: 2px;
-  margin: calc(19 * var(--dp)) 0 0;
-  background: linear-gradient(90deg, var(--accent), transparent);
+  margin: calc(30 * var(--dp)) 0 0;
+  /* solid only through the centre, with a long, gradual fade over the outer 35% each end */
+  background: linear-gradient(90deg, transparent, var(--accent) 35%, var(--accent) 65%, transparent);
   border-radius: 2px;
 }
 
 .home-date {
-  margin: calc(14 * var(--dp)) 0 0;
+  margin: calc(22 * var(--dp)) 0 0;
   font-family: var(--font-ui);
   font-weight: 400;
   font-size: 15px;
@@ -166,11 +172,17 @@
 /* ---------- Countdown (inline, no card) ---------- */
 .home-countdown {
   --cd-gap: calc(30 * var(--dp)); /* the separators below sit half of it out */
-  margin-top: calc(24 * var(--dp));
+  margin-top: calc(32 * var(--dp));
+  /* Each figure is centred in an equal-width column, so Days sits in from the
+     row's edge; --cd-pull (measured in Countdown, Home.jsx) is that inset, so
+     the figure lines up with the date and rule above. */
+  margin-left: calc(-1 * var(--cd-pull, 0px));
   display: flex;
   gap: var(--cd-gap);
   width: 100%;
-  max-width: calc(500 * var(--dp));
+  /* floored at 400px, the copy column's narrowest, so that on a laptop where
+     --dp shrinks "MINUTES" and "SECONDS" still fit inside their columns */
+  max-width: max(400px, calc(500 * var(--dp)));
 }
 /* Equal, fixed-width columns so a skinnier "1" or thicker "8" never resizes a
    section (Playfair has no tabular figures, so the box width can't depend on
@@ -207,7 +219,7 @@
   font-family: var(--font-ui);
   font-weight: 500;
   font-size: var(--text-min);
-  letter-spacing: 0.3em;
+  letter-spacing: 0.2em; /* any wider and "SECONDS" outgrows its column on a laptop */
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -294,6 +306,32 @@
     border-radius: 0;
     box-shadow: none;
   }
+  /* The fixed pan above is only the fallback. The arch runs from narrow (a tall
+     phone) to square (a tablet on its side), and no single zoom-and-pan
+     centres the couple in both: the pan that lifts them to the middle of a
+     tall arch cuts their heads off in a square one. Where container units
+     work, the photo is placed from the arch's own size instead:
+     - size: at least 1.4x the arch's height, as on desktop (the room to lift
+       the couple), and never narrower than the arch;
+     - across: the couple's middle (56.8% of the photo's width) on the arch's;
+     - down: the couple's middle (66.7% of its height) on the arch's, unless
+       that brings their heads (38.75%) within 10% of the top, when the heads
+       stop there instead;
+     - both clamped so no edge of the photo ever shows.
+     Login.css repeats this for its arch, so the photo doesn't jump on sign-in. */
+  @supports (top: 1cqh) {
+    .home-figure { container-type: size; }
+    .home-img {
+      --ph: max(140cqh, 100cqw * 1600 / 1068);
+      --pw: calc(var(--ph) * 1068 / 1600);
+      inset: auto;
+      left: clamp(100cqw - var(--pw), 50cqw - 0.568 * var(--pw), 0px);
+      top: clamp(100cqh - var(--ph), max(50cqh - 0.667 * var(--ph), 10cqh - 0.3875 * var(--ph)), 0px);
+      width: var(--pw);
+      height: var(--ph);
+      transform: none;
+    }
+  }
   /* The copy wrapper dissolves: the title/countdown panels become direct flex
      items of the stage, sandwiching the arch. Inherited text styling still
      applies through display:contents. */
@@ -318,7 +356,18 @@
     margin: 0 auto; /* stay centred when the 640px cap kicks in on tablets */
     padding: 0 18px;
   }
-  .home-head { height: 60px; }
+  .home-head {
+    height: 60px;
+    /* A single column that hugs the names' line (wrapping only if the screen
+       is too narrow), so the rule's width is of the names, as on desktop. The
+       flex column above would make it a share of the 640px band on a tablet,
+       wider than the names. */
+    display: grid;
+    grid-template-columns: fit-content(100%);
+    justify-content: center;
+    align-content: center;
+    justify-items: center;
+  }
   .home-foot { height: 84px; }
   /* Names flow on ONE line (wrapping only if a name is too long for the
      screen) — trading the tall stacked block for horizontal space so the
@@ -334,21 +383,20 @@
   .home-amp { margin: 0; }
   .home-amp > span { font-size: clamp(18px, 5.8vw, 34px); }
   .home-rule {
-    align-self: center;
-    width: 90px;
+    width: 100%; /* of the names' line (see .home-head); the fades keep the ends soft */
     margin-top: 10px;
-    background: linear-gradient(90deg, transparent, var(--accent), transparent);
   }
   /* the panel's padding provides the spacing the desktop top margin gave */
   .home-date { margin-top: 0; font-size: 12px; }
   .home-countdown {
     --cd-gap: clamp(10px, 3vw, 22px); /* shrink the gap on narrow screens so the row fits */
     gap: var(--cd-gap);
-    margin-top: 8px; /* tighter date→countdown gap on mobile (base is 24px) */
+    margin-top: 8px; /* tighter date→countdown gap on mobile (base is 32px) */
+    margin-left: 0; /* centred in the band here: no left edge to line up with */
   }
   .hcd-item { gap: 3px; }
   .hcd-num { font-size: clamp(20px, 5vw, 34px); }
-  .hcd-lbl { font-size: var(--text-min); letter-spacing: 0.24em; }
+  .hcd-lbl { font-size: var(--text-min); letter-spacing: 0.16em; }
 }
 
 /* Phones: a full-width square floor (~360px) plus the text bands would make a
@@ -357,6 +405,15 @@
    always has. */
 @media (max-width: 520px) {
   .home-figure { min-height: 320px; }
+  /* The full-word labels don't fit four equal columns on a phone. Here each
+     column is its label's width plus an equal share of what's left, so the
+     words sit evenly spaced. The numbers are narrower than their labels at
+     this size (all but Days, which only changes once a day), so a ticking
+     digit still never resizes a column. Dropping the band's side padding
+     lines the row up with the arch's edges and gives it the room. */
+  .home-foot { padding: 0; }
+  .hcd-item { flex: 1 1 auto; }
+  .hcd-lbl { letter-spacing: 0.08em; }
 }
 
 /* Landscape-shaped windows in the stacked layout - a desktop browser zoomed to
@@ -401,9 +458,10 @@
      so 7.4vw would resolve to the 44px ceiling in a 48px band. */
   .home-name { font-size: clamp(22px, 4.6vw, 32px); }
   .home-amp > span { font-size: clamp(16px, 3.4vw, 24px); }
-  .home-rule { width: 72px; margin-top: 6px; }
+  .home-rule { margin-top: 6px; }
   .home-date { font-size: var(--text-min); letter-spacing: 0.2em; }
   .home-countdown { margin-top: 6px; }
   .hcd-num { font-size: clamp(18px, 3.4vw, 28px); }
-  .hcd-lbl { font-size: var(--text-min); letter-spacing: 0.2em; }
+  /* no .hcd-lbl tracking here: this tier comes last, and on a short phone it
+     would undo the tighter phone tracking the full-word labels need */
 }

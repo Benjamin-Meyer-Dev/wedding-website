@@ -27,13 +27,14 @@
   height: var(--hero-h);
   /* The photo rises INTO place rather than just fading up. The reveal has to
      live here on the figure, not on .login-img: the image carries the crop's
-     own `scale(1.15) translate(...)`, and a transform animation on it would
+     own `scale(...) translate(...)`, and a transform animation on it would
      overwrite that pan/zoom (same reason home.css reveals its photo with
      rev-fade). The figure has no transform of its own, so it is free to move,
      and the ::before/::after corner squares ride along with it.
      Same clock as the .rev* entrance system (--dur-enter) so the photo lands
      with the card beside it instead of still fading after everything settled. */
-  animation: login-photo-in var(--dur-enter) var(--ease-out) both;
+  animation: page-fade var(--dur-enter) var(--ease-fade) both,
+             login-photo-in var(--dur-enter) var(--ease-out) both;
 }
 /* Translate ONLY — deliberately no scale(). Scaling the figure also scales the
    cropped photo inside it, so the compositor rasterises the arch at the
@@ -41,10 +42,11 @@
    down at the end; that re-raster reads as the picture snapping sideways on
    the final frame. A pure translate reuses one texture for every frame and
    lands exactly on the layout position, so there is no horizontal movement to
-   snap back from. */
+   snap back from.
+   Movement only: the fade is page-fade, beside it (see --ease-fade). */
 @keyframes login-photo-in {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: none; }
+  from { transform: translateY(18px); }
+  to   { transform: none; }
 }
 .login-figure::before {
   content: '';
@@ -95,7 +97,7 @@
   object-fit: cover;
   /* mirror the homepage portrait's pan/zoom exactly (home.css .home-img —
      the homepage is the source of truth for the photo's crop and scale) */
-  transform: scale(1.15) translate(-6.4%, -5.2%);
+  transform: scale(1.4) translate(-6.4%, -14%);
 }
 
 /* ---------- Glass form card ---------- */
@@ -110,7 +112,7 @@
   flex-direction: column;
   gap: 26px;
   color: var(--text);
-  animation: page-fade var(--dur-enter) var(--ease-out) 120ms both;
+  animation: page-fade var(--dur-enter) var(--ease-fade) 120ms both;
 }
 
 .login-card-head {
@@ -187,6 +189,18 @@
   letter-spacing: 0.34em;
   text-transform: uppercase;
   color: var(--accent);
+}
+
+/* Username's label row: the label left, "Remember Me" right. Wraps (the box
+   keeps to the right) if large text ever leaves no room for both. Baseline,
+   not center: "USERNAME" and "Remember Me" share one text line whatever
+   their sizes or the font that loads, and the box centres on that line. */
+.field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 12px;
 }
 
 .field-input-wrap {
@@ -276,13 +290,15 @@
 .field-toggle.is-shown .icon-eye { transform: translate(-50%, -50%) rotateX(-180deg); }
 .field-toggle.is-shown .icon-eye-off { transform: translate(-50%, -50%) rotateX(0deg); }
 
-/* ---------- Remember username ----------
+/* ---------- Remember Me ----------
    A real checkbox (visually hidden but still focusable and announced) behind
    a drawn box, matching the RSVP dietary boxes. The label is the hit area, so
-   tapping the words toggles it too; min-height keeps it a 24px target. */
+   tapping the words toggles it too; min-height keeps it a 24px target. The
+   words come first in the markup, so they're the flex item the row's
+   baseline alignment reads (the hidden input is absolute, not an item). */
 .login-remember {
   position: relative; /* holds the hidden checkbox */
-  align-self: flex-start;
+  margin-left: auto; /* stays right-aligned even when .field-head wraps */
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -291,11 +307,16 @@
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.login-remember-input {
+/* Two classes, to outrank `.field input`: the box sits inside the username
+   field, and those text-box styles (width 100%, padding, position) would
+   otherwise stretch the hidden checkbox across the row and crush the label. */
+.login-remember .login-remember-input {
   position: absolute;
   width: 1px;
   height: 1px;
   margin: 0;
+  padding: 0;
+  border: 0;
   opacity: 0;
   pointer-events: none;
 }
@@ -437,7 +458,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     /* Reserve the gutter on both edges, as every other scrolling scene does
-       (faq, party, registry, rsvp, story). Without it this column was the one
+       (faq, party, rsvp, story). Without it this column was the one
        scroller whose scrollbar could come and go: the entrance transforms
        (the figure's translateY, the .rev* offsets) count toward SCROLLABLE
        OVERFLOW, so on a tall narrow window the column is briefly taller than
@@ -467,8 +488,8 @@
        way and the scene scrolls instead. --login-avail is the viewport less
        the scene's 26px padding, the 36px head, the 8px gap, the figure's
        own 16px top and bottom margins and the form
-       (250px here; the tiers below restate it for their smaller forms). */
-    --login-avail: calc(100dvh - 352px);
+       (224px here; the tiers below restate it for their smaller forms). */
+    --login-avail: calc(100dvh - 326px);
     min-height: min(832px, calc((100vw - 32px) * 1.3), max(240px, var(--login-avail)));
     overflow: hidden;
     border-radius: 50% 50% 20px 20px / 30% 30% 20px 20px;
@@ -488,6 +509,22 @@
     transform: scale(1.18) translate(-7%, -6%);
     border-radius: 0;
     box-shadow: none;
+  }
+  /* The homepage's arch placement (home.css, beside .home-img), mirrored:
+     with container units the photo is sized and placed from the arch's own
+     size, so the couple sits centred in it whatever its shape. */
+  @supports (top: 1cqh) {
+    .login-figure { container-type: size; }
+    .login-img {
+      --ph: max(140cqh, 100cqw * 1600 / 1068);
+      --pw: calc(var(--ph) * 1068 / 1600);
+      position: absolute;
+      left: clamp(100cqw - var(--pw), 50cqw - 0.568 * var(--pw), 0px);
+      top: clamp(100cqh - var(--ph), max(50cqh - 0.667 * var(--ph), 10cqh - 0.3875 * var(--ph)), 0px);
+      width: var(--pw);
+      height: var(--ph);
+      transform: none;
+    }
   }
 
   /* The card dissolves: its head and form become flex items of the scene,
@@ -515,9 +552,12 @@
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 12px;
+    gap: 20px;
   }
-  .login-card-head .login-tag { justify-self: end; }
+  /* letter-spacing trails the last glyph, so "DATE" carried ~4px of extra
+     air into the gap beside the monogram; the negative margin cancels it so
+     both flanks sit the same distance from E&B. */
+  .login-card-head .login-tag { justify-self: end; margin-right: -0.34em; }
   .login-card-head .login-date { justify-self: start; }
   /* Tag and date flank the monogram on one line: identical size, tracking,
      and the monogram's own ink blue so the band reads as one piece. */
@@ -544,7 +584,7 @@
   /* Phones should fit without scrolling: drop the tall portrait floor and
      let the arch compress to the viewport (still capped at natural crop). */
   .login-figure {
-    --login-avail: calc(100dvh - 314px); /* 212px form */
+    --login-avail: calc(100dvh - 290px); /* 188px form */
     min-height: min(320px, max(240px, var(--login-avail)));
   }
   /* At 12px, "Save the Date" and the date don't fit on one line beside the
@@ -556,6 +596,8 @@
   .login-date > span { display: block; }
   .login-tag { text-align: right; }
   .login-date { text-align: left; }
+  .login-card-head { gap: 16px; }
+  .login-card-head .login-tag { margin-right: -0.2em; } /* matches the 0.2em tracking */
   .login-mono { font-size: 30px; } /* one-line head band on narrow phones */
   .login-form { gap: 10px; }
   .field { gap: 2px; }
@@ -568,7 +610,7 @@
    form so the arch keeps as much height as possible before the scene has
    to start scrolling. */
 @media (max-width: 1200px) and (max-height: 560px) {
-  .login-figure { --login-avail: calc(100dvh - 294px); } /* 192px form */
+  .login-figure { --login-avail: calc(100dvh - 274px); } /* 172px form */
   .login-form { gap: 6px; }
   .field { gap: 2px; }
   .field input { padding: 7px 12px; }

@@ -29,7 +29,8 @@
 
 .travel-inner {
   /* gentle fade + lift on entry, like the RSVP cards */
-  animation: page-rise var(--dur-enter) var(--ease-out);
+  animation: page-fade var(--dur-enter) var(--ease-fade),
+             page-rise var(--dur-enter) var(--ease-out);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -233,7 +234,10 @@
   gap: 7px;
   padding: 10px 18px;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
+  /* the outline variant's edge: the white glass hairline it had vanished on the
+     card. 1px, the same as the primary's (transparent) border, so the two pills
+     stay the same height side by side. */
+  border: 1px solid var(--accent);
   background: var(--glass-bg);
   color: var(--accent-deep);
   font-family: var(--font-ui);
@@ -273,7 +277,16 @@
   border-top: 1px solid var(--rule-soft);
 }
 /* "Where to Stay" and "Drive Times" use the shared .section-title (App.css),
-   the same as section headings on the other pages. */
+   the same as section headings on the other pages. The hairline sits 44px
+   under the cards above it (.travel-inner's 24px gap + the 20px margin), and
+   this pulls the title up so its lowercase letters start the same 44px below
+   it. The x-height, not the tallest stroke: the titles are mostly lowercase,
+   so that's where the eye reads the top of the word. Lining up the tip of the
+   "h" instead (-0.2em) measured equal but still looked a good 10px roomier.
+   Measured in Playfair at 40px: the x-height starts ~0.465em below the top of
+   the 1.15 line box, the capitals ~0.28em, the ascenders ~0.2em. In em so it
+   holds as --dp shrinks the title on laptop screens. */
+.travel-section + .travel-section > .section-title { margin-top: -0.465em; }
 
 /* ---------------- Route matrix: every pair, both directions ---------------- */
 .travel-routes {
@@ -495,7 +508,14 @@
     border-bottom: 1px solid var(--glass-border);
     border-radius: 21px 21px 0 0;
   }
-  .travel-section + .travel-section { margin-top: 14px; padding-top: 32px; }
+  /* 20px under the hairline, not 32px: with the title's own leading on top,
+     32px left ~40px of bare page between the line and "Drive Times" / "Where
+     to Stay" - more than the room above the line, and twice the gap from the
+     title down to its cards - so the heading floated free of the section it
+     opens. Now it sits nearer its line than the previous section does. */
+  .travel-section + .travel-section { margin-top: 14px; padding-top: 20px; }
+  /* the 20px above already accounts for the title's leading */
+  .travel-section + .travel-section > .section-title { margin-top: 0; }
   /* same fit-the-first-screen sizing as desktop, for the first stacked card:
      the title and description come to ~100px here and the tighter details
      panel ~202px */

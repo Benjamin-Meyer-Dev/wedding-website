@@ -1,53 +1,76 @@
-/* Flex column with two grow spacers (::before/::after), as on the travel page.
-   When everything fits, the spacers split the slack and the cards sit
-   vertically centred; once the content is taller than the screen (short
-   landscape, small phones) the spacers collapse to their min-heights (navbar
-   clearance up top, the shared --scene-bottom gap below) and the page scrolls
-   without clipping the header. The bottom gap lives on the ::after spacer, a
-   real flex item, because mobile Safari doesn't reliably paint a scroll
-   container's padding-bottom at the scroll end.
+/* This page never scrolls: it is one screen at every size, and the content
+   fits itself to the height instead (see "Fitting the screen" below).
+   Flex column with two grow spacers (::before/::after). When everything fits,
+   the spacers split the slack and the cards sit vertically centred; when it is
+   tight they hold their min-heights (navbar clearance up top, the shared
+   --scene-bottom gap below) and the cards give up height in between.
+   The scene is a size container, so the rules below can ask how tall it
+   really is: it is exactly the visible screen, which a media query's height
+   isn't on every phone (mobile Safari's toolbars).
+   No side padding here, so the container is as wide as the screen and its
+   width queries line up with the site's media breakpoints: the inner's width
+   leaves the side margins instead.
    Compound `.scene.registry` (0,2,0) beats base `.scene` regardless of the
-   order the CSS loads in. */
+   order the CSS loads in, including Scene.css's short tier, which would
+   otherwise turn scrolling back on. */
 .scene.registry {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: normal;
-  overflow-y: auto;
-  scrollbar-gutter: stable both-edges; /* keep the header centred whether or not it scrolls */
-  padding: 0 32px;
+  overflow: hidden;
+  container: registry / size;
+  padding: 0;
 }
 .scene.registry::before,
 .scene.registry::after { content: ''; flex: 1 1 0; }
 .scene.registry::before { min-height: var(--content-top); }
 .scene.registry::after { min-height: var(--scene-bottom); }
-.registry::-webkit-scrollbar { width: 6px; }
 
 .registry-inner {
-  width: 100%;
-  max-width: 1240px;
-  flex: none;   /* natural height; the scene scrolls, the inner doesn't */
+  --reg-side: 32px;   /* the page's side margin */
+  width: min(1240px, 100% - 2 * var(--reg-side));
+  /* Natural height while it fits; when it doesn't, it shrinks and the cards
+     (the only part that can) give up the difference. */
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   --stack-gap: 34px;   /* read by .page-head (App.css) to keep the shared header gap */
   gap: var(--stack-gap);
 }
+.registry-head,
+.reg-foot { flex: none; }
 
 /* ---------------- Cards ---------------- */
 /* Every card is the same size, at every width: a grid whose columns all share
-   one width and whose rows (grid-auto-rows: 1fr) all match the tallest card.
-   That matters most on phones, where each card is a row of its own and would
-   otherwise be as tall as its own heading and note happen to wrap.
-   Columns are counted by their 300px MINIMUM (counting by a 400px maximum
-   dropped the third card onto its own row at desktop widths where three fit),
+   one width and whose rows all match the tallest card (the subgrid rows
+   below; on phones, grid-auto-rows: 1fr). That matters most on phones, where
+   each card is a row of its own and would otherwise be as tall as its own
+   heading and note happen to wrap.
+   Columns are counted by their 280px MINIMUM (counting by a 400px maximum
+   dropped the third card onto its own row at desktop widths where three fit;
+   280 rather than 300 keeps two side by side down to the 650px narrow
+   breakpoint, where a lone column of tall cards could never fit the height),
    then share the row; the max-width, from --reg-count (set by Registry.jsx),
-   stops them growing past 400px, and the grid centres itself in the page. */
+   stops them growing past 400px, and the grid centres itself in the page.
+   Each card takes two of the grid's rows, its art and then its details, as a
+   subgrid: so every card in a row has the same art height and the same
+   details height, and their headings and buttons line up. The details row is
+   as tall as the tallest card's details. The art row is the page's one give:
+   --reg-art-h when there is room, and when the page is squeezed (flex:
+   0 1 auto) it shrinks by exactly what is missing. (The track is half a gap
+   short of --reg-art-h because the card's own row-gap is 0: the art grows
+   into half the parent's gap below it, and the details into the other half.) */
 .reg-cards {
   --reg-gap: 28px;
+  --reg-art-h: 230px;
+  flex: 0 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  grid-auto-rows: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-auto-rows: minmax(0, calc(var(--reg-art-h) - var(--reg-gap) / 2)) auto;
   gap: var(--reg-gap);
   width: 100%;
   max-width: calc(var(--reg-count, 3) * 400px + (var(--reg-count, 3) - 1) * var(--reg-gap));
@@ -59,8 +82,10 @@
   max-width: 400px;    /* a lone column (just above phone widths) stays card-sized */
   justify-self: center;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  grid-row: span 2;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   border-radius: 22px;
   color: inherit;
   text-decoration: none;
@@ -85,15 +110,10 @@
 /* ---- art (top of card): a photo, or a tinted panel with the icon ---- */
 .reg-card-art {
   position: relative;
-  /* The art is the only flexible part of the page, so on short desktop screens
-     it gives up height to keep everything on one screen: navbar clearance, the
-     header and the gap under it (~50px of description plus its --dp title and
-     gap, App.css), the 34px gap above the footnote, the card details
-     (~212px), the footnote (~40px) and the --scene-bottom gap. 230px is the
-     ceiling; below 160px the page scrolls instead. dvh second so it wins where
-     supported (100vh overstates the height behind a mobile URL bar). */
-  height: clamp(160px, calc(100vh - var(--content-top) - 356px - 108 * var(--dp)), 230px);
-  height: clamp(160px, calc(100dvh - var(--content-top) - 356px - 108 * var(--dp)), 230px);
+  /* The only flexible part of the page: its grid row (above) shrinks on a
+     short screen. Once that would leave a sliver, the cards turn sideways
+     instead (see "Fitting the screen"). */
+  min-height: 0;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -139,7 +159,7 @@
 
 /* ---- details (bottom of card) ---- */
 .reg-card-body {
-  flex: 1;   /* fills the card so every card's button lines up along the bottom */
+  flex: 1;   /* sideways cards: takes the width beside the thumbnail */
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -264,25 +284,48 @@
 
 /* ---------------- Responsive ---------------- */
 @media (max-width: 1200px) {
-  .scene.registry { padding-left: 18px; padding-right: 18px; }
-  .registry-inner { --stack-gap: 24px; }
-  .reg-cards { --reg-gap: 18px; }
-  .reg-card-art { height: 190px; }
+  .registry-inner { --reg-side: 18px; --stack-gap: 24px; }
+  .reg-cards { --reg-gap: 18px; --reg-art-h: 190px; }
   .reg-card-body { padding: 20px 22px 22px; }
 }
-
-/* Phones: a stack of full-size cards would push the second registry well
-   below the fold, so each card turns sideways: the art becomes a thumbnail
-   strip on the left and the details sit beside it. Two or three registries
-   then fit on one screen. */
 @media (max-width: 640px) {
-  /* one card per row, full width (a sideways card can use more than 400px);
-     grid-auto-rows: 1fr above still makes every row as tall as the tallest */
-  .reg-cards { --reg-gap: 14px; grid-template-columns: minmax(0, 1fr); max-width: 520px; }
-  .reg-card { max-width: none; flex-direction: row; border-radius: 18px; }
+  .reg-foot { font-size: 12px; }
+}
+
+/* ---------------- Fitting the screen ----------------
+   Sideways cards: the art becomes a thumbnail strip on the left and the
+   details sit beside it, so a card is only as tall as its details. Narrow
+   screens always use them (a stack of full-size cards would run well past the
+   bottom of a phone), and so does any screen too short for the art panel above
+   to keep a useful height: there they sit side by side.
+   "Narrow" is under 650px: below that two sideways cards (300px each, plus
+   the gap and the side margins) no longer fit side by side, so they stack,
+   and the tiers further down treat the page as a phone.
+   Container queries, not media queries: `height` here is the scene's real
+   height (see the top of this file). */
+@container registry (width < 650px) or (height <= 640px) {
+  .reg-cards {
+    --reg-gap: 14px;
+    /* The details set the height now, and they can't be squeezed, so the
+       grid keeps its natural height (and rows as tall as the tallest card,
+       plain 1fr) instead of shrinking with the page. If it still doesn't
+       fit, the tiers below tighten the page; past the last of them the
+       bottom of the page is cut off, rather than the cards being crushed
+       into the footnote. */
+    flex: none;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    grid-auto-rows: 1fr;
+    max-width: calc(var(--reg-count, 3) * 520px + (var(--reg-count, 3) - 1) * var(--reg-gap));
+  }
+  .reg-card {
+    max-width: 520px;
+    grid-row: auto;
+    display: flex;
+    flex-direction: row;
+    border-radius: 18px;
+  }
   .reg-card-art {
     flex: 0 0 104px;
-    height: auto;   /* the details column sets the height */
     min-height: 150px;
     /* over the border on the top, bottom and left (see above) */
     margin: -1px 0 -1px -1px;
@@ -292,7 +335,6 @@
   .reg-card-body { min-width: 0; gap: 3px; padding: 16px 18px 18px; }
   .reg-card-note { margin-top: 3px; }
   .reg-card-foot { padding-top: 12px; }
-  .reg-foot { font-size: 12px; }
 }
 
 /* The narrowest phones (320-380px): a slimmer thumbnail hands the details
@@ -301,4 +343,49 @@
   .reg-card-art { flex-basis: 76px; }
   .reg-card-art-icon { width: 32px; height: 32px; }
   .reg-card-body { padding: 14px 14px 16px; }
+}
+
+/* Short phones (most of them, once the browser's own bars are on screen): the
+   same page, drawn tighter. Smaller gaps, card padding and button, a slightly
+   smaller card heading, and the slim thumbnail, whose extra width for the
+   details keeps each heading on one line. */
+@container registry ((width < 650px) and (height <= 760px))
+                or ((width < 320px) and (height <= 820px)) {
+  .registry-inner { --stack-gap: 16px; --page-head-gap: 16px; }
+  .reg-card-art { flex-basis: 76px; }
+  .reg-card-body { padding: 12px 14px 14px; }
+  .reg-card-name { font-size: 21px; }
+  .reg-card-foot { padding-top: 8px; }
+  .reg-card-cta { padding: 8px 16px; }
+}
+@container registry ((width <= 380px) and (height <= 760px))
+                or ((width < 320px) and (height <= 820px)) {
+  .reg-card-name { font-size: 20px; }   /* "The Everyday Essentials" on one line at 360px */
+}
+
+/* Shorter still, the page drops what it can spare, least needed first: the
+   footnote, then the line under each card's heading (the cards, no longer
+   held to the thumbnail's 150px, close up around what's left), and last, on
+   a screen hardly taller than it is wide, the line under the page title. The
+   heights are where each step becomes necessary: a narrower phone wraps more
+   of its text, so it runs out of room sooner. Wide screens only get here when
+   very short (a squat desktop window), with their cards side by side. */
+@container registry ((width < 320px) and (height <= 750px))
+                or ((width < 360px) and (height <= 680px))
+                or ((width < 650px) and (height <= 630px))
+                or (height <= 555px) {
+  .reg-foot { display: none; }
+}
+@container registry ((width < 320px) and (height <= 690px))
+                or ((width < 360px) and (height <= 620px))
+                or ((width < 650px) and (height <= 575px))
+                or (height <= 490px) {
+  .reg-card-note { display: none; }
+  .reg-card-art { min-height: 0; }
+}
+@container registry ((width < 320px) and (height <= 540px))
+                or ((width < 360px) and (height <= 500px))
+                or ((width < 650px) and (height <= 465px))
+                or (height <= 440px) {
+  .registry-head .page-sub { display: none; }
 }

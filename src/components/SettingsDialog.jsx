@@ -18,7 +18,10 @@ export default function SettingsDialog({ onClose }) {
   const [current, setCurrent] = useState(recallPassword)
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [show, setShow] = useState(false)
+  // which of the three boxes are showing their password, each on its own eye
+  const [shown, setShown] = useState({})
+  // which boxes are mid show/hide blur (.is-toggling in Settings.css)
+  const [toggling, setToggling] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [done, setDone] = useState(false)
@@ -55,6 +58,17 @@ export default function SettingsDialog({ onClose }) {
 
   useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
 
+  // the sign-in page's show/hide (togglePassword in Login.jsx): the text blurs
+  // out, the box swaps between dots and letters while it's hidden, then blurs
+  // back in. 110ms matches the color / text-shadow transition in Settings.css.
+  const toggleShown = (key) => {
+    setToggling((t) => ({ ...t, [key]: true }))
+    timersRef.current.push(
+      setTimeout(() => setShown((s) => ({ ...s, [key]: !s[key] })), 110),
+      setTimeout(() => setToggling((t) => ({ ...t, [key]: false })), 220),
+    )
+  }
+
   const submit = async (e) => {
     e.preventDefault()
     if (!current || !next || !confirm) return setError('Please fill in all three fields.')
@@ -80,18 +94,38 @@ export default function SettingsDialog({ onClose }) {
     timersRef.current.push(setTimeout(close, 1800))
   }
 
-  const pwInput = (value, setValue, label, autoComplete) => (
-    <label className="elp-field">
-      <span>{label}</span>
-      <input
-        type={show ? 'text' : 'password'}
-        value={value}
-        autoComplete={autoComplete}
-        maxLength={128}
-        onChange={(e) => { setValue(e.target.value); setError(null) }}
-      />
-    </label>
-  )
+  // A password box with an eye at its right end that shows or hides that one
+  // password - the sign-in page's eye (Login.jsx), which likewise only appears
+  // once the box has something in it, and is left out of the tab order there
+  // too. A div, not a span, round the two: `.elp-field span` styles labels.
+  const pwInput = (key, value, setValue, label, autoComplete) => {
+    const isShown = Boolean(shown[key])
+    return (
+      <label className="elp-field">
+        <span>{label}</span>
+        <div className="stg-pw">
+          <input
+            type={isShown ? 'text' : 'password'}
+            value={value}
+            autoComplete={autoComplete}
+            maxLength={128}
+            className={toggling[key] ? 'is-toggling' : ''}
+            onChange={(e) => { setValue(e.target.value); setError(null) }}
+          />
+          <button
+            type="button"
+            className={`stg-eye${isShown ? ' is-shown' : ''}${value ? ' is-visible' : ''}`}
+            onClick={() => toggleShown(key)}
+            aria-label={`${isShown ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+            tabIndex={-1}
+          >
+            <Eye className="icon-eye" />
+            <EyeOff className="icon-eye-off" />
+          </button>
+        </div>
+      </label>
+    )
+  }
 
   // portalled to <body>: the navbar that owns this is transformed, which would
   // otherwise trap the fixed overlay inside the bar
@@ -128,15 +162,10 @@ export default function SettingsDialog({ onClose }) {
               <form className="stg-form" onSubmit={submit} noValidate>
                 {/* lets password managers pair the new password with this login */}
                 <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
-                <div className="stg-form-head">
-                  <h3>Change password</h3>
-                  <button type="button" className="stg-show" onClick={() => setShow((s) => !s)}>
-                    {show ? <EyeOff /> : <Eye />} {show ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-                {pwInput(current, setCurrent, 'Current password', 'current-password')}
-                {pwInput(next, setNext, 'New password', 'new-password')}
-                {pwInput(confirm, setConfirm, 'Confirm new password', 'new-password')}
+                <h3 className="stg-form-head">Change password</h3>
+                {pwInput('current', current, setCurrent, 'Current password', 'current-password')}
+                {pwInput('next', next, setNext, 'New password', 'new-password')}
+                {pwInput('confirm', confirm, setConfirm, 'Confirm new password', 'new-password')}
                 {error && <p className="elp-error" role="alert">{error}</p>}
                 <div className="elp-actions stg-actions">
                   <button type="submit" className="elp-btn" disabled={busy}>

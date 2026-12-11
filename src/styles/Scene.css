@@ -46,22 +46,28 @@
 }
 
 /* ---- Entrance reveals (replay every time a scene mounts) ---- */
-@keyframes sb-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-@keyframes sb-fall { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
-@keyframes sb-pop  { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
+/* Rise, fall and pop are MOVEMENT only; their fade is sb-fade, run beside them
+   (see below). The distances are deliberately short: at 28px (and a pop from
+   80%) a form field visibly travelled to its place instead of settling into it. */
+@keyframes sb-rise { from { transform: translateY(16px); } to { transform: none; } }
+@keyframes sb-fall { from { transform: translateY(-12px); } to { transform: none; } }
+@keyframes sb-pop  { from { transform: scale(.92); } to { transform: none; } }
 @keyframes sb-mask { from { clip-path: inset(0 0 102% 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes sb-grow { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: scaleX(1); } }
 @keyframes sb-fade { from { opacity: 0; } to { opacity: 1; } }
 
-/* Every entrance on the site runs on the same clock (--dur-enter, Global.css):
-   arrivals on --ease-out, the two wipes (mask, rule) on --ease-in-out. Pages
-   stagger them with --rd, never with their own durations. */
-.rev      { opacity: 0; animation: sb-rise var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
-.rev-fall { opacity: 0; animation: sb-fall var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
-.rev-pop  { opacity: 0; animation: sb-pop  var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
+/* Every entrance on the site runs on the same clock (--dur-enter, Global.css).
+   An arrival is two animations on that clock: the fade on --ease-fade (a soft
+   start, so nothing pops into view) and the movement on --ease-out (a long
+   settle). The two wipes (mask, rule) run on --ease-in-out, which already
+   starts gently. Pages stagger entrances with --rd, never with their own
+   durations; the single delay applies to both animations of a pair. */
+.rev      { opacity: 0; animation: sb-fade var(--dur-enter) var(--ease-fade) both, sb-rise var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
+.rev-fall { opacity: 0; animation: sb-fade var(--dur-enter) var(--ease-fade) both, sb-fall var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
+.rev-pop  { opacity: 0; animation: sb-fade var(--dur-enter) var(--ease-fade) both, sb-pop  var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); }
 .rev-mask { animation: sb-mask var(--dur-enter) var(--ease-in-out) both; animation-delay: var(--rd, 0ms); }
 .rev-grow { opacity: 0; transform-origin: left center; animation: sb-grow var(--dur-enter) var(--ease-in-out) both; animation-delay: var(--rd, 0ms); }
-.rev-fade { opacity: 0; animation: sb-fade var(--dur-enter) var(--ease-out) both; animation-delay: var(--rd, 0ms); } /* opacity-only — safe with hover transforms */
+.rev-fade { opacity: 0; animation: sb-fade var(--dur-enter) var(--ease-fade) both; animation-delay: var(--rd, 0ms); } /* opacity-only — safe with hover transforms */
 
 /* ---- Held scenes ----
    App.jsx mounts each incoming scene while it is still out of sight (under the
@@ -104,7 +110,7 @@
   width: 220px;
   color: var(--accent-soft);
   opacity: 0;
-  animation: decor-in var(--dur-enter) var(--ease-out) 130ms both;
+  animation: decor-in var(--dur-enter) var(--ease-fade) 130ms both;
 }
 .decor-sprig svg { width: 100%; height: 100%; display: block; }
 .decor-sprig--tl { top: -2%; left: -2%; transform-origin: top left; rotate: -18deg; }

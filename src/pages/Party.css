@@ -29,7 +29,8 @@
 
 .party-inner {
   /* gentle fade + lift on entry, like the RSVP cards */
-  animation: page-rise var(--dur-enter) var(--ease-out);
+  animation: page-fade var(--dur-enter) var(--ease-fade),
+             page-rise var(--dur-enter) var(--ease-out);
   flex: none;           /* keep natural height; the scene scrolls, not the inner */
   width: 100%;
   /* Was 1140px, which capped the two columns at ~516px each and left 716px of a
@@ -249,12 +250,14 @@
 @media (-webkit-min-device-pixel-ratio: 1.5), (min-resolution: 1.5dppx) {
   .party-photo.party-photo--img { background-image: var(--photo-2x); }
 }
-/* A second circle tucks under-and-over the first, the way an avatar pair does.
-   The card-coloured ring cuts a clean gap where it overlaps the photo before
-   it; outside the overlap it matches the card, so it doesn't show. */
-.party-photo + .party-photo {
-  margin-left: calc(var(--party-photo-size) * -0.28);
-  box-shadow: 0 0 0 3px var(--party-card), 0 12px 24px -14px rgba(21, 50, 74, 0.5);
+/* A card shared by two people shows both circles side by side, apart rather
+   than overlapping. Each is 83% of the usual size, so with the small gap the
+   pair spans 1.72 circles, the width the old overlapped pair took, and the
+   blurb beside it keeps its room (2 x 0.83 + 0.06 = 1.72). */
+.party-photos--pair { gap: calc(var(--party-photo-size) * 0.06); }
+.party-photos--pair .party-photo {
+  width: calc(var(--party-photo-size) * 0.83);
+  height: calc(var(--party-photo-size) * 0.83);
 }
 
 /* lead photo gets an accent ring — another small accent, no size change */

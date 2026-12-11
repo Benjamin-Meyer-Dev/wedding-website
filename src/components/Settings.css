@@ -55,38 +55,79 @@
   border-top: 1px solid var(--rule-soft);
 }
 .stg-form-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 8px;
-}
-.stg-form-head h3 {
   margin: 0;
+  padding-top: 8px;
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 19px;
   color: var(--ink-blue);
 }
-.stg-show {
-  display: inline-flex;
+
+/* The eye inside each password box: the sign-in page's (.field-toggle in
+   Login.css), restated here so the two pages don't lean on each other's
+   stylesheets. It fades in once the box has something in it, and its two
+   icons flip past each other as it toggles. */
+.stg-pw {
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  border: 0;
-  background: transparent;
-  padding: 6px 8px;
-  border-radius: 999px;
-  color: var(--text-soft);
-  font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: var(--button-size);
-  letter-spacing: var(--button-track);
-  text-transform: uppercase;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
-.stg-show svg { width: 15px; height: 15px; }
-.stg-show:hover { color: var(--accent); background: rgba(58, 111, 149, 0.08); }
+.elp-field .stg-pw input {
+  padding-right: 48px; /* clear of the eye */
+  text-shadow: 0 0 0 transparent;
+  /* EmailPrompt.css's transition plus the show/hide blur: color / text-shadow
+     stay at 110ms, timed against the 110ms swap in SettingsDialog.jsx's
+     toggleShown (as on the sign-in page, Login.css) */
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
+              color 110ms ease, text-shadow 110ms ease;
+}
+.elp-field .stg-pw input.is-toggling {
+  color: transparent;
+  text-shadow: 0 0 5px var(--text);
+}
+/* the sign-in page's spaced-out dots */
+.elp-field .stg-pw input[type="password"] { letter-spacing: 0.18em; }
+.stg-eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  perspective: 280px;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.stg-eye.is-visible { opacity: 1; pointer-events: auto; }
+.stg-eye:hover { color: var(--accent); background: rgba(58, 111, 149, 0.08); }
+/* pointer-only: grow slightly under the cursor (keeping the -50% centring) */
+@media (hover: hover) {
+  .stg-eye:hover { transform: translateY(-50%) scale(1.1); }
+}
+.stg-eye:active { transform: translateY(-50%) scale(0.94); }
+.stg-eye svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform var(--dur-base) var(--ease-in-out);
+}
+.stg-eye .icon-eye { transform: translate(-50%, -50%) rotateX(0deg); }
+.stg-eye .icon-eye-off { transform: translate(-50%, -50%) rotateX(180deg); }
+.stg-eye.is-shown .icon-eye { transform: translate(-50%, -50%) rotateX(-180deg); }
+.stg-eye.is-shown .icon-eye-off { transform: translate(-50%, -50%) rotateX(0deg); }
 
 /* one button (closing is the X), so centre it rather than space-between */
 .stg-actions { justify-content: center; }
