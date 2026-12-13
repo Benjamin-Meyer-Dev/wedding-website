@@ -47,6 +47,8 @@
   text-align: center;
 }
 
+/* the card's sections ("Website link", "Change password"), each under a rule */
+.stg-section,
 .stg-form {
   display: flex;
   flex-direction: column;
@@ -54,6 +56,8 @@
   padding-top: 6px;
   border-top: 1px solid var(--rule-soft);
 }
+/* the section's blurb sits under its left-aligned heading, so align with it */
+.stg-section .elp-text { text-align: left; }
 .stg-form-head {
   margin: 0;
   padding-top: 8px;
@@ -129,14 +133,6 @@
 .stg-eye .icon-eye-off { transform: translate(-50%, -50%) rotateX(180deg); }
 .stg-eye.is-shown .icon-eye { transform: translate(-50%, -50%) rotateX(-180deg); }
 .stg-eye.is-shown .icon-eye-off { transform: translate(-50%, -50%) rotateX(0deg); }
-
-/* the gear in the first-visit welcome line, sat on the text's baseline */
-.stg-inline-icon {
-  width: 1.15em;
-  height: 1.15em;
-  vertical-align: -0.22em;
-  color: var(--accent);
-}
 
 /* one button (closing is the X), so centre it rather than space-between */
 .stg-actions { justify-content: center; }

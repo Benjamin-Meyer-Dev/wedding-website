@@ -25,9 +25,15 @@ export default function FirstVisitPrompts({ ready }) {
 // dialog closes, however it closes, like the email offer.
 const FLAG = 'password_prompted_at'
 
+// Opens when the login hasn't been shown it yet, and ALWAYS right after the
+// email offer has been answered this visit (`handoff`), flag or not: the two
+// are one first-visit sequence, so the email popup never ends it alone (say
+// the household's email_prompted_at was cleared but this login's flag wasn't).
 function PasswordPrompt({ ready, handoff }) {
   const [due, setDue] = useState(false)
-  const [open, setOpen] = useState(false)
+  // 'waiting' -> 'open' -> 'done': at most once per mount, so `handoff`
+  // staying true doesn't reopen it after it closes
+  const [stage, setStage] = useState('waiting')
 
   useEffect(() => {
     let cancelled = false
@@ -39,14 +45,13 @@ function PasswordPrompt({ ready, handoff }) {
   }, [])
 
   useEffect(() => {
-    if (due && ready) setOpen(true)
-  }, [due, ready])
+    if (stage === 'waiting' && ready && (due || handoff)) setStage('open')
+  }, [stage, ready, due, handoff])
 
   const close = () => {
-    setOpen(false)
-    setDue(false)
+    setStage('done')
     supabase.auth.updateUser({ data: { [FLAG]: new Date().toISOString() } })
   }
 
-  return open ? <SettingsDialog welcome handoff={handoff} onClose={close} /> : null
+  return stage === 'open' ? <SettingsDialog welcome handoff={handoff} onClose={close} /> : null
 }

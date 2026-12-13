@@ -22,13 +22,15 @@
    start a frame apart, and two half-faded tints stack lighter than one), so
    instead the incoming overlay takes over the tint at full strength and the
    outgoing one drops its own, fading only its card. The new card waits for the
-   old one to clear first. */
+   old one to clear first. The outgoing one may itself have come in by handoff
+   (first-visit Settings, then "Email me the link"), so any closing overlay
+   drops its tint. */
 .elp-overlay--handoff:not(.elp-overlay--out) { animation: none; }
 .elp-overlay--handoff:not(.elp-overlay--out) .elp-card {
   animation-delay: var(--dur-fast);
   animation-fill-mode: both;
 }
-body:has(.elp-overlay--handoff:not(.elp-overlay--out)) .elp-overlay--out:not(.elp-overlay--handoff) {
+body:has(.elp-overlay--handoff:not(.elp-overlay--out)) .elp-overlay--out {
   background: transparent;
 }
 @keyframes elp-fade {
@@ -103,6 +105,19 @@ body:has(.elp-overlay--handoff:not(.elp-overlay--out)) .elp-overlay--out:not(.el
   line-height: 1.55;
   color: var(--text-soft);
   text-align: center;
+}
+
+/* first visit only: where to find the popup again (Settings in the menu) */
+.elp-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+/* the gear in "Settings ⚙ in the menu" lines, sat on the text's baseline */
+.elp-inline-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.22em;
+  color: var(--accent);
 }
 
 .elp-field {

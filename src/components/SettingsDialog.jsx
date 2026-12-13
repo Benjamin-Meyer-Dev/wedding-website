@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Eye, EyeOff, Settings as IconSettings, X } from 'lucide-react'
+import { Check, Eye, EyeOff, Mail, Settings as IconSettings, X } from 'lucide-react'
 import { supabase, verifyPassword } from '../lib/Supabase'
 import { recallPassword, rememberPassword } from '../lib/RememberedPassword.js'
+import EmailLinkPrompt from './EmailLinkPrompt.jsx'
 import './EmailPrompt.css'
 import './Settings.css'
 
 const MIN_PASSWORD = 6 // Supabase's floor; a stricter project setting surfaces as its own error
 
 // Household settings: shows the login's username (read-only — usernames are
-// assigned, see supabase/create-household-logins.sql) and changes the password.
+// assigned, see supabase/create-household-logins.sql), brings back the "email
+// me the website link" popup, and changes the password.
 // Shares the popup look of EmailLinkPrompt (EmailPrompt.css).
 // `welcome`: opened for the guest on their first visit (FirstVisitPrompts.jsx)
 // rather than from the menu. It adds a line saying why, and where to find
@@ -30,6 +32,10 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
   const [error, setError] = useState(null)
   const [done, setDone] = useState(false)
   const [closing, setClosing] = useState(false)
+  // "Email me the link": this card fades out as the email popup takes over,
+  // and is unmounted (`gone`) once it has
+  const [emailOpen, setEmailOpen] = useState(false)
+  const [gone, setGone] = useState(false)
   const timersRef = useRef([])
   const cardRef = useRef(null)
   const bodyRef = useRef(null)
@@ -58,6 +64,16 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
     if (closing) return
     setClosing(true)
     timersRef.current.push(setTimeout(onClose, 320))
+  }
+
+  // Swap to the email popup rather than stack it on this one. Settings is
+  // finished with once it's open: closing that popup closes Settings too.
+  const openEmail = () => {
+    if (closing) return
+    document.activeElement?.blur?.()
+    setClosing(true)
+    setEmailOpen(true)
+    timersRef.current.push(setTimeout(() => setGone(true), 320))
   }
 
   useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
@@ -135,67 +151,85 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
   // portalled to <body>: the navbar that owns this is transformed, which would
   // otherwise trap the fixed overlay inside the bar
   return createPortal(
-    <div
-      className={`elp-overlay${handoff ? ' elp-overlay--handoff' : ''}${closing ? ' elp-overlay--out' : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Settings"
-    >
-      {/* closes from the X only: no outside-click or Escape, so a stray tap
-          can't throw away a half-typed password */}
-      <div className={`elp-card${done ? ' elp-card--sent' : ''}`} ref={cardRef}>
-        <div className="elp-body" ref={bodyRef}>
-          {done ? (
-            <div className="elp-sent">
-              <Check aria-hidden="true" />
-              <p>Password updated!</p>
-            </div>
-          ) : (
-            <>
-              <button type="button" className="stg-close" onClick={close} disabled={busy} aria-label="Close settings">
-                <X />
-              </button>
-              <h2 className="elp-title">Settings</h2>
-              {welcome && (
-                <p className="elp-text">
-                  Welcome! If you&rsquo;d like, you can change the password we gave you to
-                  one that&rsquo;s easier to remember. You can come back here any time,
-                  from Settings <IconSettings className="stg-inline-icon" aria-hidden="true" /> in
-                  the menu.
-                </p>
-              )}
-
-              <div className="stg-username">
-                <span>Username</span>
-                {/* the row keeps its height while the session loads (CSS),
-                    so the card doesn't grow mid-entrance */}
-                <p>{username}</p>
-              </div>
-
-              <form className="stg-form" onSubmit={submit} noValidate>
-                {/* lets password managers pair the new password with this login */}
-                <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
-                <h3 className="stg-form-head">Change password</h3>
-                {pwInput('current', current, setCurrent, 'Current password', 'current-password')}
-                {pwInput('next', next, setNext, 'New password', 'new-password')}
-                {pwInput('confirm', confirm, setConfirm, 'Confirm new password', 'new-password')}
-                {error && <p className="elp-error" role="alert">{error}</p>}
-                <div className={`elp-actions${welcome ? '' : ' stg-actions'}`}>
-                  {welcome && (
-                    <button type="button" className="elp-btn elp-btn--ghost" onClick={close} disabled={busy}>
-                      Not now
-                    </button>
-                  )}
-                  <button type="submit" className="elp-btn" disabled={busy}>
-                    {busy ? 'Saving…' : 'Update password'}
-                  </button>
+    <>
+      {!gone && (
+        <div
+          className={`elp-overlay${handoff ? ' elp-overlay--handoff' : ''}${closing ? ' elp-overlay--out' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Settings"
+        >
+          {/* closes from the X only: no outside-click or Escape, so a stray tap
+              can't throw away a half-typed password */}
+          <div className={`elp-card${done ? ' elp-card--sent' : ''}`} ref={cardRef}>
+            <div className="elp-body" ref={bodyRef}>
+              {done ? (
+                <div className="elp-sent">
+                  <Check aria-hidden="true" />
+                  <p>Password updated!</p>
                 </div>
-              </form>
-            </>
-          )}
+              ) : (
+                <>
+                  <button type="button" className="stg-close" onClick={close} disabled={busy} aria-label="Close settings">
+                    <X />
+                  </button>
+                  <h2 className="elp-title">Settings</h2>
+                  {welcome && (
+                    <p className="elp-text">
+                      Welcome! If you&rsquo;d like, you can change the password we gave you to
+                      one that&rsquo;s easier to remember. You can come back here any time,
+                      from Settings <IconSettings className="elp-inline-icon" aria-hidden="true" /> in
+                      the menu.
+                    </p>
+                  )}
+
+                  <div className="stg-username">
+                    <span>Username</span>
+                    {/* the row keeps its height while the session loads (CSS),
+                        so the card doesn't grow mid-entrance */}
+                    <p>{username}</p>
+                  </div>
+
+                  <section className="stg-section">
+                    <h3 className="stg-form-head">Website link</h3>
+                    <p className="elp-text">
+                      We can email you a link to our website, so it&rsquo;s easy to find
+                      whenever you need it.
+                    </p>
+                    <div className="elp-actions stg-actions">
+                      <button type="button" className="elp-btn elp-btn--ghost" onClick={openEmail} disabled={busy}>
+                        <Mail /> Email me the link
+                      </button>
+                    </div>
+                  </section>
+
+                  <form className="stg-form" onSubmit={submit} noValidate>
+                    {/* lets password managers pair the new password with this login */}
+                    <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
+                    <h3 className="stg-form-head">Change password</h3>
+                    {pwInput('current', current, setCurrent, 'Current password', 'current-password')}
+                    {pwInput('next', next, setNext, 'New password', 'new-password')}
+                    {pwInput('confirm', confirm, setConfirm, 'Confirm new password', 'new-password')}
+                    {error && <p className="elp-error" role="alert">{error}</p>}
+                    <div className={`elp-actions${welcome ? '' : ' stg-actions'}`}>
+                      {welcome && (
+                        <button type="button" className="elp-btn elp-btn--ghost" onClick={close} disabled={busy}>
+                          Not now
+                        </button>
+                      )}
+                      <button type="submit" className="elp-btn" disabled={busy}>
+                        {busy ? 'Saving…' : 'Update password'}
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
-    </div>,
+      )}
+      {emailOpen && <EmailLinkPrompt fromSettings onClose={onClose} />}
+    </>,
     document.body,
   )
 }
