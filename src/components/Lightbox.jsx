@@ -47,20 +47,54 @@ function printPose(print) {
   }
 }
 
+// Where the mouse is, as of its last move or press. A browser can't be asked
+// where the pointer is, only told as it goes. null after a touch, which
+// leaves nothing hovering.
+let mouse = null
+const noteMouse = (e) => {
+  mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null
+}
+window.addEventListener('pointermove', noteMouse, { capture: true, passive: true })
+window.addEventListener('pointerdown', noteMouse, { capture: true, passive: true })
+
+// Whether the mouse is resting on `print` as the page will see it once the
+// lightbox (`dialog`) has gone: the topmost thing under it, outside the
+// lightbox, is the print and not a neighbour lying over its corner. The print
+// is hidden while its photo is up, and a hidden element can't be hit, so it is
+// shown for the test. That's never painted: it's hidden again before anything
+// is drawn.
+function restsOn(print, dialog) {
+  if (!mouse || !print || !dialog) return false
+  const was = print.style.visibility
+  print.style.visibility = 'visible'
+  const top = document.elementsFromPoint(mouse.x, mouse.y).find((el) => !dialog.contains(el))
+  print.style.visibility = was
+  return !!top && print.contains(top)
+}
+
 // After a close the mouse is still wherever the photo was clicked, which is
-// often right over the print the photo has just landed on. Uncovered, that
-// print snapped into its hover lift the instant the lightbox went, so every
-// landing ended in a jump. This clear layer keeps the page from seeing the
-// pointer until it next moves, presses or scrolls, so a hover only ever
-// answers the guest's own movement. Mouse only: a touch screen has no hover,
-// and there the layer would only swallow the next tap.
-function holdHover() {
-  const shield = document.createElement('div')
-  shield.className = 'lb-hover-shield'
-  document.body.append(shield)
+// often right over the print the photo lands on. Left alone, that print came
+// down at rest and then jumped up into its hover lift the instant the lightbox
+// went. So when the mouse is resting on it, it's put in its hover pose first
+// (data-hover, which the page styles as it does :hover), straight there rather
+// than over its transition - it's hidden at that point - and the photo flies
+// down onto the print lifted, as it will stay.
+function hoverNow(print) {
+  print.style.transition = 'none'
+  print.dataset.hover = ''
+  print.getBoundingClientRect() // takes the pose now, with no transition to it
+  print.style.transition = ''
+}
+
+// ...and held there once the lightbox has gone, until the mouse next moves,
+// presses or the page scrolls. By then the browser's own :hover has caught up
+// and carries on from it, so the print has no gap between the two to drop
+// into. Nothing on the page is held back meanwhile: hover and clicks answer at
+// once, without the mouse having to move first.
+function holdHover(print) {
   const events = ['pointermove', 'pointerdown', 'wheel', 'keydown']
   const done = () => {
-    shield.remove()
+    delete print.dataset.hover
     for (const type of events) window.removeEventListener(type, done, true)
   }
   for (const type of events) window.addEventListener(type, done, true)
@@ -68,14 +102,13 @@ function holdHover() {
 
 // Shared by the Story page's favourites and the RSVP page's meal photos.
 // `photos` are image URLs; `index` is the one on show, and `onStep(±1)` asks
-// the page to move it. `printFor(i)` returns the element photo `i` was opened
-// from (or null), which the photo flies out of and back onto.
+// the page to move it. `printFor(i)`, optional, returns the element photo `i`
+// was opened from (or null), which the photo flies out of and back onto.
+// Without it the photo fades up in place and fades away again.
 //
-// `crop` is for thumbnails that show only the middle of the photo, with no
-// mount (a `background-size: cover` panel, like the RSVP meal tiles). The
-// photo then starts big enough to cover the thumbnail and clipped to it, and
-// opens out from there - rather than as the whole photo at the thumbnail's
-// width, which would spill above and below it.
+// Given a single photo (the RSVP meal photos), there is nothing to step to,
+// so it is just the photo, larger: a tap or click anywhere closes it, it
+// can't be dragged, and there are no step cursors and no count.
 //
 // Rendered through a portal rather than in place: `.main` and the scene both
 // clip their overflow, and a page's entrance animation makes it a containing
@@ -101,7 +134,8 @@ function holdHover() {
 // flies it back onto the print for the photo on show at the time, which might
 // not be the one it was opened from. With no print on screen to use, it fades
 // and scales in and out instead.
-export default function Lightbox({ photos, index, onClose, onStep, printFor, crop = false }) {
+export default function Lightbox({ photos, index, onClose, onStep, printFor }) {
+  const single = photos.length < 2
   const dialogRef = useRef(null)
   const stageRef = useRef(null)
   // The photo on show - the one a drag moves.
@@ -123,25 +157,22 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
   // to when it was called.
   const [motion, setMotion] = useState({ phase: 'start', pose: null, from: null })
   const { phase } = motion
+  // The print a close is landing on, when it went into its hover pose for it.
+  const hovered = useRef(null)
 
   // The offset, turn and scale that put the photo on show, as it sits at
   // rest, exactly over print `i`, as the custom properties lb-open and
   // lb-close read. The stage is measured rather than the photo: it is the
   // photo's own box, without whatever transform the photo is part-way through.
-  // A photo that hasn't loaded yet has no size to scale from, so it fades.
+  // A photo that hasn't loaded yet has no size to scale from, so it fades, as
+  // does one with no print to fly from.
   const poseFor = useCallback((i) => {
-    const p = printPose(printFor(i))
+    const p = printPose(printFor?.(i))
     const photo = photoRef.current
     const stage = stageRef.current
     if (!p || !photo?.naturalWidth || !stage) return null
     const box = stage.getBoundingClientRect()
-    const pose = {
-      '--zx': `${(p.x - box.left - box.width / 2).toFixed(1)}px`,
-      '--zy': `${(p.y - box.top - box.height / 2).toFixed(1)}px`,
-      '--zr': `${p.r.toFixed(2)}deg`,
-    }
     const w = photo.offsetWidth
-    const h = photo.offsetHeight
     const pad = parseFloat(getComputedStyle(photo).paddingLeft) || 0
     // A print with a mount shows the whole photo. The pictures are matched,
     // not the mounts: the photo's mount is thinner than a print's once scaled
@@ -149,24 +180,14 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
     // bigger than the print's, and the last stretch of the close - one fading
     // into the other - showed the picture doubled. Matched like this, the
     // photo's mount lands inside the print's, white on white.
-    if (!crop) {
-      const s = p.pic ? p.pic / (w - 2 * pad) : p.w / w
-      return { ...pose, '--zs': s.toFixed(4) }
-    }
-    // A cropped thumbnail: scale the picture (inside its padding mount) to
-    // cover the thumbnail, then clip it to the thumbnail's box, mount and all.
-    // clip-path works in the photo's own unscaled box, so the clip is the
-    // thumbnail's size divided by the scale, centred. Its corners are ~12px on
-    // screen, about what the tiles' own rounding shows.
-    const s = Math.max(p.w / (w - 2 * pad), p.h / (h - 2 * pad))
-    const x = (w - p.w / s) / 2
-    const y = (h - p.h / s) / 2
+    const s = p.pic ? p.pic / (w - 2 * pad) : p.w / w
     return {
-      ...pose,
+      '--zx': `${(p.x - box.left - box.width / 2).toFixed(1)}px`,
+      '--zy': `${(p.y - box.top - box.height / 2).toFixed(1)}px`,
+      '--zr': `${p.r.toFixed(2)}deg`,
       '--zs': s.toFixed(4),
-      '--zclip': `inset(${y.toFixed(1)}px ${x.toFixed(1)}px round ${(12 / s).toFixed(1)}px)`,
     }
-  }, [printFor, crop])
+  }, [printFor])
 
   // Measured before the first paint, so the photo's first frame is already on
   // the print. Runs once: `index` here is the photo it was opened on.
@@ -192,7 +213,7 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
   // A layout effect, so the print is never shown or hidden a frame late.
   const lift = phase !== 'closing' ? 'up' : motion.pose ? 'landing' : null
   useLayoutEffect(() => {
-    const print = printFor(index)
+    const print = printFor?.(index)
     if (!print || !lift) return
     print.dataset.lifted = lift
     return () => { delete print.dataset.lifted }
@@ -212,8 +233,15 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
       delete photo.dataset.drag
     }
     setSlide(null)
+    // Before the pose is measured, so the photo flies to the print as it will
+    // sit once it's down: lifted, if the mouse is resting on it.
+    const print = printFor?.(index)
+    if (restsOn(print, dialogRef.current)) {
+      hoverNow(print)
+      hovered.current = print
+    }
     setMotion({ phase: 'closing', pose: poseFor(index), from })
-  }, [phase, index, poseFor])
+  }, [phase, index, poseFor, printFor])
 
   // The close is over: hand the page back. Once only, as the photo's animation
   // ending and the backstop below can both get here.
@@ -221,7 +249,12 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
   const finish = useCallback(() => {
     if (finished.current) return
     finished.current = true
-    if (!touch.current && window.matchMedia('(hover: hover)').matches) holdHover()
+    const print = hovered.current
+    if (print) {
+      // The mouse may have moved off it while the photo was flying down.
+      if (restsOn(print, dialogRef.current)) holdHover(print)
+      else delete print.dataset.hover
+    }
     onClose()
   }, [onClose])
 
@@ -287,7 +320,8 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
     // Drop any drag still held: a second finger means a pinch, not a swipe,
     // and a mouse let go outside the window never sent its pointerup.
     settle()
-    if (phase === 'closing' || !e.isPrimary || e.button !== 0) return
+    // A lone photo has nowhere to be swiped to, so it isn't picked up.
+    if (single || phase === 'closing' || !e.isPrimary || e.button !== 0) return
     drag.current = { x: e.clientX, y: e.clientY, sideways: null, base: 0 }
   }
   const onPointerMove = (e) => {
@@ -326,7 +360,7 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
   const onClick = (e) => {
     if (phase === 'closing') return
     if (swiped.current) { swiped.current = false; return }
-    if (touch.current || e.target.closest('.lb-photo')) close()
+    if (single || touch.current || e.target.closest('.lb-photo')) close()
     else go(e.clientX < window.innerWidth / 2 ? -1 : 1)
   }
 
@@ -342,13 +376,14 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
   // opening it cut short; a close clears any slide.
   const showing = slide ? ' lb-photo--in'
     : phase === 'opening' || phase === 'closing'
-      ? ` lb-photo--${phase}${motion.pose ? (crop ? ' is-crop' : '') : ' is-fade'}`
+      ? ` lb-photo--${phase}${motion.pose ? '' : ' is-fade'}`
       : ''
 
   return createPortal(
     <div
       className="lightbox"
       data-phase={phase}
+      data-single={single || undefined}
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1} of ${photos.length}`}
@@ -391,9 +426,9 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
                 onAnimationEnd={leaving ? undefined : (e) => {
                   const name = e.animationName
                   if (name === 'lb-in') setSlide(null)
-                  else if (name === 'lb-open' || name === 'lb-open-fade' || name === 'lb-open-crop') {
+                  else if (name === 'lb-open' || name === 'lb-open-fade') {
                     setMotion((m) => (m.phase === 'opening' ? { ...m, phase: 'open' } : m))
-                  } else if (name === 'lb-close' || name === 'lb-close-fade' || name === 'lb-close-crop') finish()
+                  } else if (name === 'lb-close' || name === 'lb-close-fade') finish()
                 }}
               />
             )
@@ -401,8 +436,8 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor, cro
         </div>
         {/* Pinned to the foot of the screen (Lightbox.css), not under the photo,
             so it stays in one place while photos of different shapes slide
-            past. */}
-        <figcaption className="lb-count">{index + 1} / {photos.length}</figcaption>
+            past. Not for a lone photo: "1 / 1" says nothing. */}
+        {!single && <figcaption className="lb-count">{index + 1} / {photos.length}</figcaption>}
       </figure>
     </div>,
     document.body

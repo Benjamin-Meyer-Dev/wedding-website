@@ -50,9 +50,15 @@ html[data-motion='lite'] .rsvp-toggle--none::after {
   opacity: .55;
 }
 
-/* Entrance choreography becomes a short opacity pass. In particular this
-   avoids clip-path animation and dozens of simultaneous moving layers while a
-   newly loaded page is also laying out and decoding images. */
+/* Entrance choreography becomes an opacity pass. In particular this avoids
+   clip-path animation and dozens of simultaneous moving layers while a newly
+   loaded page is also laying out and decoding images.
+   It keeps the full --dur-enter and the soft --ease-fade curve, though: the
+   cost of a compositor fade doesn't grow with its length, and at 300ms on
+   --ease-out every element was half visible ~60ms after it started, so a
+   phone's form fields and headings popped in rather than appearing.
+   A single animation-name drops the movement half of each fade + move pair;
+   the delays, fills and staggers of the base rules are kept. */
 html[data-motion='lite'] .rev,
 html[data-motion='lite'] .rev-fall,
 html[data-motion='lite'] .rev-pop,
@@ -60,20 +66,22 @@ html[data-motion='lite'] .rev-mask,
 html[data-motion='lite'] .rev-grow,
 html[data-motion='lite'] .rev-fade {
   animation-name: sb-fade;
-  animation-duration: var(--dur-base);
+  animation-duration: var(--dur-enter);
+  animation-timing-function: var(--ease-fade);
 }
 html[data-motion='lite'] .faq-inner,
 html[data-motion='lite'] .party-inner,
 html[data-motion='lite'] .story-inner,
 html[data-motion='lite'] .travel-inner,
-html[data-motion='lite'] .sched-hero,
+html[data-motion='lite'] .sched,
 html[data-motion='lite'] .login-figure,
 html[data-motion='lite'] .home-figure,
 html[data-motion='lite'] .rsvp-card,
 html[data-motion='lite'] .tl-node,
 html[data-motion='lite'] .sched-stage {
   animation-name: page-fade;
-  animation-duration: var(--dur-base);
+  animation-duration: var(--dur-enter);
+  animation-timing-function: var(--ease-fade);
 }
 
 /* Scaling a 164vmax gradient disc is fast on a discrete GPU but expensive on

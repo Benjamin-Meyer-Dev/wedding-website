@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Clock as IconClock, MapPin as IconPin, Car as IconCar, Navigation as IconNav,
-  ExternalLink as IconExt, ArrowRight as IconArrow,
+  ExternalLink as IconExt, ArrowRight as IconArrow, Globe as IconWeb,
 } from 'lucide-react'
 import './Travel.css'
 import { isLiteMotion } from '../lib/Motion.js'
@@ -44,6 +44,9 @@ const HOTEL = {
   city: 'Waterloo, ON',
   // Same shape as the two venue addresses above, so all three read alike.
   address: '110 Erb Street W, Waterloo, ON N2L 0C6',
+  // The hotel's own page on Marriott (property code YKFDW), which lists this
+  // same address.
+  website: 'https://www.marriott.com/en-us/hotels/ykfdw-delta-hotels-waterloo/overview/',
   bookingUrl: null,           // group-booking link for the block
   rate: null,                 // e.g. '$189 / night'
   cutoff: null,               // e.g. 'Book by 28 April 2027'
@@ -154,9 +157,9 @@ function Stay() {
           <p className="tv-addr"><IconPin /><span>{HOTEL.address ?? HOTEL.city}</span></p>
           <div className="tv-actions">
             {/* Get Directions leads and is the filled pill, identical to the two
-                venue cards — same class, same order, same icon. Booking sits
-                beside it as the outline variant so the three cards' primary
-                action reads the same at a glance. */}
+                venue cards — same class, same order, same icon. Booking and
+                the hotel's own site sit beside it as the outline variant so
+                the three cards' primary action reads the same at a glance. */}
             <a className="tv-action tv-action--primary" href={dirUrl(HOTEL)} target="_blank" rel="noopener noreferrer">
               <IconNav /> Get Directions
             </a>
@@ -168,6 +171,11 @@ function Stay() {
                 rel="noopener noreferrer"
               >
                 <IconExt /> Book a Room
+              </a>
+            )}
+            {HOTEL.website && (
+              <a className="tv-action" href={HOTEL.website} target="_blank" rel="noopener noreferrer">
+                <IconWeb /> Hotel Website
               </a>
             )}
           </div>

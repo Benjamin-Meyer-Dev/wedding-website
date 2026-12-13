@@ -66,7 +66,7 @@ function Person({ person, tone, delay }) {
       className={`party-person${person.lead ? ' party-person--lead' : ''} rev-fade`}
       style={{ '--rd': `${delay}ms` }}
     >
-      <div className="party-photos">
+      <div className={`party-photos${photos.length > 1 ? ' party-photos--pair' : ''}`}>
         {photos.map((name, i) => <Photo key={i} name={name} tone={(tone + i) % 3} />)}
         {person.BadgeIcon && <span className="party-badge" aria-hidden="true"><person.BadgeIcon /></span>}
       </div>

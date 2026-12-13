@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import heroPhoto from '../assets/HomePage.jpg'
 import { retryImage } from '../lib/RetryImage.js'
 import './Home.css'
@@ -32,15 +32,38 @@ function Countdown() {
     }
   }, [])
 
+  // The Days figure is centred in its column, so it sits in from the row's
+  // left edge by half of whatever its column has to spare. Publish that inset
+  // as --cd-pull for the CSS to pull the row left by, lining the figure up
+  // with the date above. Re-measured when the column changes width (a resize)
+  // or the figure does (a day ticking over, the webfont arriving).
+  const rowRef = useRef(null)
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const first = row.firstElementChild
+    const [num, lbl] = first.children
+    const measure = () => {
+      // offsetLeft is relative to the item (position: relative) and ignores
+      // the entrance animation's transform
+      row.style.setProperty('--cd-pull', `${Math.min(num.offsetLeft, lbl.offsetLeft)}px`)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(first)
+    ro.observe(num)
+    ro.observe(lbl)
+    return () => ro.disconnect()
+  }, [])
+
   const units = [
     { n: String(t.days), l: 'Days' },
-    { n: String(t.hrs).padStart(2, '0'), l: 'Hrs' },
-    { n: String(t.min).padStart(2, '0'), l: 'Min' },
-    { n: String(t.sec).padStart(2, '0'), l: 'Sec' },
+    { n: String(t.hrs).padStart(2, '0'), l: 'Hours' },
+    { n: String(t.min).padStart(2, '0'), l: 'Minutes' },
+    { n: String(t.sec).padStart(2, '0'), l: 'Seconds' },
   ]
 
   return (
-    <div className="home-countdown" aria-label="Time until the wedding">
+    <div className="home-countdown" ref={rowRef} aria-label="Time until the wedding">
       {units.map((u, i) => (
         <div className="hcd-item rev-pop" style={{ '--rd': `${590 + i * 50}ms` }} key={u.l}>
           <span className="hcd-num">{u.n}</span>

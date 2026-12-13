@@ -23,7 +23,8 @@
      clearance (--content-top) and the shared --scene-bottom gap, and the page
      scrolls. */
   padding: 0 32px;
-  animation: page-rise var(--dur-enter) var(--ease-out);
+  animation: page-fade var(--dur-enter) var(--ease-fade),
+             page-rise var(--dur-enter) var(--ease-out);
 }
 .sched::before,
 .sched::after { content: ''; flex: 1 1 0; }
@@ -373,7 +374,8 @@
   outline: none;
   /* kill the mobile tap flash — a big translucent blue box over the card */
   -webkit-tap-highlight-color: transparent;
-  animation: tl-pop var(--dur-enter) var(--ease-out) backwards;
+  animation: page-fade var(--dur-enter) var(--ease-fade) backwards,
+             tl-pop var(--dur-enter) var(--ease-out) backwards;
   animation-delay: calc(var(--i) * 80ms + 220ms);
 }
 .tl-node:last-child { padding-bottom: 0; }
@@ -405,10 +407,12 @@
               color var(--dur-slow) var(--ease-out);
 }
 .tl-marker svg { width: 18px; height: 18px; }
+/* resting circles take their phase's legend colour, as the line beneath does
+   (ceremony → accent, above; reception → ink-blue) */
 .tl-node--reception .tl-marker {
   background: var(--powder-mist);
-  border-color: var(--accent-deep);
-  color: var(--accent-deep);
+  border-color: var(--ink-blue);
+  color: var(--ink-blue);
 }
 /* active medallion fills solid + grows (no pulse) */
 .tl-node.is-active .tl-marker {
@@ -421,7 +425,7 @@
 .tl-node--reception.is-active .tl-marker {
   background: var(--ink-blue);
   border-color: var(--ink-blue);
-  color: var(--accent-bright);
+  color: #fff; /* pure white, as on the ceremony circles */
 }
 
 .tl-base {
@@ -545,11 +549,18 @@
     border: 0; /* drop the glass hairline so the photo bleeds to the edge */
     border-radius: 28px;
     overflow: hidden;
-    animation: stage-in var(--dur-enter) var(--ease-out) 60ms both;
+    animation: page-fade var(--dur-enter) var(--ease-fade) 60ms both,
+               stage-in var(--dur-enter) var(--ease-out) 60ms both;
   }
 
   .timeline {
     --tl-pad-top: 20px;
+    /* The day turns from ceremony to reception between the last ceremony
+       circle and the first reception one (--tl-switch, set in Schedule.jsx).
+       The bar and its comet fill blend between the two colours over that gap,
+       at these fractions of the first-to-last-circle span. */
+    --tl-blend-a: calc((var(--tl-switch) - 1) / (var(--tl-count) - 1));
+    --tl-blend-b: calc(var(--tl-switch) / (var(--tl-count) - 1));
     /* Wider spine spreads the nodes further apart (justify-content:
        space-between), which is the whole point of the horizontal timeline. */
     max-width: 1500px;
@@ -571,10 +582,14 @@
     height: 2px;
     transform-origin: left center;
     animation: tl-draw-h 1000ms var(--ease-out) 120ms both;
+    /* The legend's colours: ceremony, then reception, blended across the gap
+       where they meet. This box runs --tl-end past the first and last circle
+       centres, so a circle's place on it is --tl-end in from the edge plus its
+       share of the span between. */
+    --tl-end: calc(var(--marker) / 2 + var(--tl-stub));
     background: linear-gradient(90deg,
-      var(--accent-soft) 0%,
-      var(--accent) 45%,
-      var(--ink-blue) 100%);
+      var(--accent) calc(var(--tl-end) + (100% - 2 * var(--tl-end)) * var(--tl-blend-a)),
+      var(--ink-blue) calc(var(--tl-end) + (100% - 2 * var(--tl-end)) * var(--tl-blend-b)));
   }
 
   /* the comet — a glowing fill that travels along the line to the
@@ -591,13 +606,36 @@
     top: calc(var(--tl-pad-top) + var(--marker) / 2 - 1.5px);
     transition: transform 450ms linear;
   }
+  /* The fill carries the bar's colours, and they have to stay where they are
+     on the line, so it can't just scale out: scaleX would squash the gradient
+     with it and drag the blend along. So it's a window that slides in from
+     the left (overflow hidden) while the bar painted inside it (::before)
+     slides back the same distance: the bar holds still and only the window
+     moves. Both are translates on the same linear transition, so they stay in
+     step and on the compositor. The window is taller than the 4px bar to
+     leave its glow room; the hard edge where it cuts off sits under the head. */
   .timeline-progress {
+    --tl-glow: 20px;
+    top: calc(var(--tl-pad-top) + var(--marker) / 2 - 1.5px - var(--tl-glow));
+    height: calc(4px + 2 * var(--tl-glow));
+    overflow: hidden;
+    transform: translateX(calc((var(--tl-progress) - 1) * 100%));
+  }
+  .timeline-progress::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--tl-glow);
     height: 4px;
-    transform-origin: left center;
-    transform: scaleX(var(--tl-progress));
     border-radius: 4px;
-    background: linear-gradient(90deg, var(--accent-soft), var(--accent-bright));
+    /* spans circle centre to circle centre, so the blend fractions apply as is */
+    background: linear-gradient(90deg,
+      var(--accent) calc(100% * var(--tl-blend-a)),
+      var(--ink-blue) calc(100% * var(--tl-blend-b)));
     box-shadow: 0 0 18px rgba(110, 167, 201, 0.85);
+    transform: translateX(calc((1 - var(--tl-progress)) * 100%));
+    transition: transform 450ms linear;
   }
   .timeline-head {
     height: 0;
@@ -632,6 +670,8 @@
 
   .tl-base { align-items: center; gap: 4px; }
   .tl-title { padding: 0 6px; }
+  /* every title on two lines, so the labels match (split in Schedule.jsx) */
+  .tl-title-line { display: block; }
 
   /* details live in the stage on desktop, so hide the inline card */
   .tl-card { display: none; }
@@ -702,13 +742,15 @@
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+/* tl-pop and stage-in are movement only: the fade is page-fade, beside them
+   (see --ease-fade). */
 @keyframes tl-pop {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(16px); }
+  to   { transform: translateY(0); }
 }
 @keyframes stage-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(14px); }
+  to   { transform: translateY(0); }
 }
 @keyframes tl-draw-v { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes tl-draw-h { from { transform: scaleX(0); } to { transform: scaleX(1); } }

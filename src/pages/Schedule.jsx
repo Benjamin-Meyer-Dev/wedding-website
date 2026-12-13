@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { DoorOpen, Church, Car, Martini, Utensils, Music, Wine, Sparkles, MapPin } from 'lucide-react'
 import heroPhoto from '../assets/HomePage.jpg'
 import welcomePhoto from '../assets/Welcome.jpg'
@@ -27,6 +27,19 @@ const EVENTS = [
   { time: '11:30 PM', title: 'Last Call', venue: 'Rebel Creek Golf Club', desc: 'One more from the bar before we wrap.', phase: 'reception', icon: 'glass', photo: barPhoto },
   { time: '12:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'A sparkler send-off as you head home.', phase: 'reception', icon: 'home', photo: sparklersPhoto },
 ]
+
+// The first reception event: on the desktop timeline the bar blends from the
+// ceremony colour to the reception colour between its circle and the one
+// before it (--tl-switch, Schedule.css).
+const SWITCH_IDX = EVENTS.findIndex((ev) => ev.phase === 'reception')
+
+// The desktop timeline sets every title on two lines so the labels all line up
+// ("Travel to Reception" never fit on one anyway). Split at the last space:
+// "Guests / Arrive", "Travel to / Reception".
+const titleLines = (title) => {
+  const at = title.lastIndexOf(' ')
+  return at < 0 ? [title] : [title.slice(0, at), title.slice(at + 1)]
+}
 
 const ROTATE_MS = 8000   // how long each card stays up
 // The comet travels for a fixed 450ms (CSS) regardless of step count. The card
@@ -286,6 +299,7 @@ export default function Schedule() {
           className={`timeline${activeIdx != null ? ' has-active' : ''}`}
           style={{
             '--tl-count': EVENTS.length,
+            '--tl-switch': SWITCH_IDX,
             '--tl-progress': activeIdx != null ? activeIdx / (EVENTS.length - 1) : 0,
           }}
           role="list"
@@ -321,7 +335,12 @@ export default function Schedule() {
 
               <div className="tl-base">
                 <span className="tl-time">{ev.time}</span>
-                <span className="tl-title">{ev.title}</span>
+                {/* lines are blocks on desktop, inline (space kept) on phones */}
+                <span className="tl-title">
+                  {titleLines(ev.title).map((line, i) => (
+                    <Fragment key={i}>{i > 0 && ' '}<span className="tl-title-line">{line}</span></Fragment>
+                  ))}
+                </span>
               </div>
 
               {/* Inline detail — shown in the mobile/vertical layout only, with

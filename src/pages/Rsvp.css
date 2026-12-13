@@ -49,7 +49,8 @@
   text-align: center;
   gap: clamp(20px, 2.4%, 28px);
   transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
-  animation: rsvp-card-in var(--dur-enter) var(--ease-out) both;
+  animation: page-fade var(--dur-enter) var(--ease-fade) both,
+             rsvp-card-in var(--dur-enter) var(--ease-out) both;
   animation-delay: calc(var(--card-index, 0) * 70ms + 60ms);
 }
 
@@ -58,9 +59,10 @@
   border-color: rgba(58, 111, 149, 0.4);
 }
 
+/* Movement only: the fade is page-fade, beside it (see --ease-fade). */
 @keyframes rsvp-card-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(14px); }
+  to   { transform: translateY(0); }
 }
 
 .rsvp-name {
@@ -226,25 +228,18 @@
   color: #fff;
   box-shadow: 0 4px 10px -4px rgba(21, 50, 74, 0.6);
   pointer-events: none; /* the click belongs to the photo under it */
-  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  /* Its own GPU layer for good. Otherwise the browser lifts the badge onto a
+     layer only while it scales and paints it back down when it stops, snapped
+     to whole pixels - and with the tile's lift (300ms) and the photo's
+     brighten (500ms) each ending at a different moment, the icon visibly
+     hopped a pixel or so at every one of them. On the tile's own timing so
+     the badge and the lift settle together. */
+  will-change: transform;
+  transition: background var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 .rsvp-meal-zoom svg { width: 15px; height: 15px; }
 @media (hover: hover) {
   .rsvp-meal-image:hover .rsvp-meal-zoom { background: rgba(21, 50, 74, 0.78); transform: scale(1.1); }
-}
-
-/* The tile's photo while it's up in the lightbox (Lightbox.jsx sets
-   data-lifted): off the tile, veil and all, so it looks picked up rather than
-   copied. On the way back it reappears at 80% of the close, as the photo
-   fades onto it - the same timing as the Story prints' fav-land. Keep the
-   duration and the 80% in step with .lb-photo--closing / lb-close-crop
-   (Lightbox.css). */
-.rsvp-meal-image[data-lifted='up'],
-.rsvp-meal-image[data-lifted='up'] + .rsvp-meal-veil { visibility: hidden; }
-.rsvp-meal-image[data-lifted='landing'],
-.rsvp-meal-image[data-lifted='landing'] + .rsvp-meal-veil { animation: meal-land var(--dur-slow) both; }
-@keyframes meal-land {
-  0%, 80% { visibility: hidden; }
 }
 
 /* Veil keeps a subtle bottom gradient on the image for depth, but no
@@ -282,6 +277,20 @@
   order: 1;
   transition: color var(--dur-fast) var(--ease-out);
 }
+/* The vegetarian leaf after the meat-free main's name. Sized in em so it
+   follows the label through every breakpoint's font size. Green, not the
+   accent blue, because green is what says vegetarian at a glance: a fresh
+   leaf green, bright enough to read as green beside the blues rather than
+   as a grey-green. It keeps its green when the label turns accent on hover
+   or when picked. */
+.rsvp-meal-veg {
+  display: inline-block;
+  margin-left: 0.3em;
+  vertical-align: -0.08em;
+  line-height: 0;
+  color: #3fa45b;
+}
+.rsvp-meal-veg svg { width: 0.8em; height: 0.8em; stroke-width: 2; }
 .rsvp-meal-desc {
   font-family: var(--font-ui);
   font-weight: 400;

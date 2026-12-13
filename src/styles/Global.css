@@ -70,11 +70,20 @@
                        settle, so nothing looks like it snaps into place
        --ease-in-out   something already on screen travelling somewhere else,
                        or a wipe (the curtain, mask and rule reveals)
+       --ease-fade     the OPACITY of anything entering a scene. A gentle start,
+                       then the same long settle. Entrances fade on this and
+                       move on --ease-out, as two animations on one clock, so
+                       the quick first part of the movement happens while the
+                       element is still almost transparent, and what the eye
+                       sees is only the slow landing. Fading on --ease-out
+                       made things half visible within ~150ms while still
+                       travelling at full speed, which read as flying in.
        --ease-release  hover-off: an even settle rather than a pop back
      No curve here overshoots (no control point past 1): the site never
      springs past its mark and settles back. */
   --ease-out: cubic-bezier(.33, 1, .68, 1);
   --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-fade: cubic-bezier(.25, .1, .25, 1);
   --ease-release: cubic-bezier(.25, .46, .45, .94);
   --dur-fast: 200ms;
   --dur-base: 300ms;
@@ -197,10 +206,14 @@ input, textarea, [contenteditable] {
   box-shadow: var(--glass-shadow);
 }
 
-/* Page transition: gentle fade + lift. Used by photo elements. */
+/* Page transition: the lift half of a page container's entrance. Movement
+   only: the fade runs beside it as page-fade on --ease-fade (see the motion
+   notes at the top of this file), e.g.
+     animation: page-fade var(--dur-enter) var(--ease-fade),
+                page-rise var(--dur-enter) var(--ease-out); */
 @keyframes page-rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(14px); }
+  to   { transform: translateY(0); }
 }
 
 /* ---------- Reduced motion ----------

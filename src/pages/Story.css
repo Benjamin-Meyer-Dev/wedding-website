@@ -25,7 +25,8 @@
 
 .story-inner {
   /* gentle fade + lift on entry, like the RSVP cards */
-  animation: page-rise var(--dur-enter) var(--ease-out);
+  animation: page-fade var(--dur-enter) var(--ease-fade),
+             page-rise var(--dur-enter) var(--ease-out);
   flex: none;           /* keep natural height; the scene scrolls, not the inner */
   width: 100%;
   max-width: 1520px;
@@ -285,8 +286,12 @@
 }
 /* Hover only raises a print that has landed in the spread - Story.jsx sets
    data-landed. In the stack or mid-flight, a hovered print (or a phone's sticky
-   tap-hover) would jump to the top of the pile out of turn. */
-.story-fav-slot[data-landed]:hover, .story-fav-slot:focus-within { z-index: 90; }
+   tap-hover) would jump to the top of the pile out of turn.
+   data-hover (Lightbox.jsx) is a hover the page hasn't caught up with yet: the
+   print a photo has just landed on, under a mouse that hasn't moved since. */
+.story-fav-slot[data-landed]:hover,
+.story-fav-slot[data-landed]:has(> [data-hover]),
+.story-fav-slot:focus-within { z-index: 90; }
 
 .story-fav-print {
   display: block;
@@ -301,7 +306,7 @@
   line-height: 0;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
-.story-fav-slot[data-landed] .story-fav-print:hover, .story-fav-print:focus-visible {
+.story-fav-slot[data-landed] .story-fav-print:is(:hover, [data-hover]), .story-fav-print:focus-visible {
   transform: translateY(-8px) scale(1.04);
   box-shadow: 0 30px 50px -18px rgba(21, 50, 74, 0.55);
 }

@@ -77,6 +77,15 @@
   right: 0;
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='rgba(21,50,74,0.6)' stroke='white' stroke-opacity='0.6'/%3E%3Cpath d='M13.5 10.5 19 16l-5.5 5.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, e-resize;
 }
+/* A lone photo (data-single, the RSVP meals) has nothing to step to: a click
+   anywhere closes it, so there are no arrow halves, and the room kept beside
+   the photo to click in goes to the photo instead. */
+.lightbox[data-single] {
+  --lb-side: var(--lb-pad);
+  cursor: zoom-out;
+}
+.lightbox[data-single]::before,
+.lightbox[data-single]::after { content: none; }
 .lb-frame {
   /* Clicks anywhere in the frame but the photo go through to the arrow halves
      behind, cursor and all. */
@@ -121,13 +130,14 @@
    the print's spot, size and tilt, which Lightbox.jsx measures into --zx, --zy,
    --zr and --zs - and on closing flies back down onto it, starting from
    wherever it was (--close-t / --close-o) and fading off onto the real print
-   over the last stretch (see fav-land in Story.css, meal-land in Rsvp.css).
-   When there's no print on screen to use, the is-fade versions fade and scale
-   in place instead. The transition is off: the animation owns the movement. */
+   over the last stretch (see fav-land in Story.css). When there's no print to
+   fly from - none on screen, or none given, as for the RSVP meals - the
+   is-fade versions fade and scale in place instead. The transition is off:
+   the animation owns the movement. */
 .lb-photo--opening,
 .lb-photo--closing { transition: none; }
-/* --dur-slow for the close is shared with fav-land (Story.css) and meal-land
-   (Rsvp.css), which reveal the print under the photo's last stretch. */
+/* --dur-slow for the close is shared with fav-land (Story.css), which reveals
+   the print under the photo's last stretch. */
 .lb-photo--opening { animation: lb-open var(--dur-slow) var(--lb-fly) both; }
 .lb-photo--opening.is-fade { animation-name: lb-open-fade; }
 .lb-photo--closing { animation: lb-close var(--dur-slow) var(--lb-fly) both; }
@@ -142,7 +152,7 @@
   from { transform: scale(.94); opacity: 0; }
 }
 /* The photo holds solid until 80% of the way through, then fades off onto the
-   print, which fav-land / meal-land show from that same moment. On the
+   print, which fav-land shows from that same moment. On the
    ease-in-out flight it is ~97% of the way down by then, so the two line up
    rather than showing double. */
 @keyframes lb-close {
@@ -153,22 +163,6 @@
 @keyframes lb-close-fade {
   from { transform: var(--close-t, none); opacity: var(--close-o, 1); }
   to { transform: scale(.94); opacity: 0; }
-}
-/* The same flights for a cropped thumbnail (the `crop` prop): the photo is
-   also clipped to the thumbnail's box (--zclip) while it's down there, and the
-   clip opens out as it rises. The far end is a clip well outside the photo
-   rather than none, which can't be animated to; -120px keeps the drop shadow
-   whole. */
-.lb-photo--opening.is-crop { animation-name: lb-open-crop; }
-.lb-photo--closing.is-crop { animation-name: lb-close-crop; }
-@keyframes lb-open-crop {
-  from { transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs)); clip-path: var(--zclip); }
-  to { transform: translate(0px, 0px) rotate(0deg) scale(1); clip-path: inset(-120px round 6px); }
-}
-@keyframes lb-close-crop {
-  from { transform: var(--close-t, none); opacity: var(--close-o, 1); clip-path: inset(-120px round 6px); }
-  80% { opacity: 1; }
-  to { transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs)); clip-path: var(--zclip); opacity: 0; }
 }
 /* The backdrop and the count fade out with the photo. */
 .lightbox[data-phase='closing'] .lb-veil,
@@ -219,16 +213,6 @@
   color: rgba(255, 255, 255, 0.8);
   font-variant-numeric: lining-nums tabular-nums;
   animation: page-fade var(--dur-base) var(--ease-out) both;
-}
-
-/* Left over the page for a moment after a close, until the mouse moves
-   (holdHover in Lightbox.jsx), so the print the photo landed on doesn't jump
-   into its hover state under a pointer that hasn't moved. Clear, and level
-   with the lightbox. */
-.lb-hover-shield {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
 }
 
 /* Touch screens step by swiping and close with a tap, so there's no need to

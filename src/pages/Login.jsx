@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Eye, EyeOff, CircleAlert, Check } from 'lucide-react'
 import heroPhoto from '../assets/HomePage.jpg'
 import { supabase } from '../lib/Supabase'
@@ -14,7 +14,7 @@ const USERNAME_DOMAIN = 'wedding.local'
 // in sync with slug() in that script and in supabase/create-household-logins.sql.
 const normalizeUsername = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 64)
 
-// The last username that signed in on this device with "Remember my username"
+// The last username that signed in on this device with "Remember Me"
 // ticked, so a returning guest only types their password. localStorage, unlike
 // the password (RememberedPassword.js): a username isn't a secret, and it has
 // to outlive the tab, sign-out and the idle logout (clearStoredAuth leaves
@@ -35,6 +35,7 @@ const saveUsername = (u) => {
 }
 
 export default function Login() {
+  const usernameId = useId()
   const [username, setUsername] = useState(readSavedUsername)
   const [rememberUsername, setRememberUsername] = useState(true)
   const [password, setPassword] = useState('')
@@ -131,9 +132,26 @@ export default function Login() {
         <div className="login-rule rev-grow" style={{ '--rd': '340ms' }} />
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
-          <label className="field rev" style={{ '--rd': '370ms' }}>
-            <span className="field-lbl">Username</span>
+          {/* a div, not a wrapping label like the password's: the remember
+              box is a label of its own, and labels can't nest */}
+          <div className="field rev" style={{ '--rd': '370ms' }}>
+            <div className="field-head">
+              <label className="field-lbl" htmlFor={usernameId}>Username</label>
+              {/* words first so the box sits on their right; the input stays
+                  directly before the box for the CSS `input + box` states */}
+              <label className="login-remember">
+                <span className="login-remember-lbl">Remember Me</span>
+                <input
+                  type="checkbox"
+                  className="login-remember-input"
+                  checked={rememberUsername}
+                  onChange={(e) => setRememberUsername(e.target.checked)}
+                />
+                <span className="login-remember-box" aria-hidden="true"><Check /></span>
+              </label>
+            </div>
             <input
+              id={usernameId}
               type="text"
               autoComplete="username"
               value={username}
@@ -143,7 +161,7 @@ export default function Login() {
               maxLength={64}
               required
             />
-          </label>
+          </div>
 
           <label className="field rev" style={{ '--rd': '420ms' }}>
             <span className="field-lbl">Password</span>
@@ -170,19 +188,8 @@ export default function Login() {
             </div>
           </label>
 
-          <label className="login-remember rev" style={{ '--rd': '450ms' }}>
-            <input
-              type="checkbox"
-              className="login-remember-input"
-              checked={rememberUsername}
-              onChange={(e) => setRememberUsername(e.target.checked)}
-            />
-            <span className="login-remember-box" aria-hidden="true"><Check /></span>
-            <span className="login-remember-lbl">Remember my username</span>
-          </label>
-
           <button type="submit" className="login-btn rev" style={{ '--rd': '480ms' }} disabled={loading}>
-            {loading ? 'Signing In…' : 'Enter'}
+            {loading ? 'Signing In…' : 'Login'}
           </button>
         </form>
       </article>

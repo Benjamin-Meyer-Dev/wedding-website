@@ -67,7 +67,7 @@ const STORY = [
   { date: '2023', title: 'Alberta', text: 'Making memories out west.', photo: photo('Alberta') },
   { date: '2024', title: 'Disney', text: 'A little bit of magic.', photo: photo('Disney') },
   { date: '2025', title: 'Proposal', text: 'The easiest yes.', photo: photo('Proposal') },
-  { date: '2026', title: 'Stag & Doe', text: 'One big celebration before the big day.', photo: photo('Stag & Doe') },
+  { date: '2026', title: 'Stag & Doe', text: 'One last party before the big day.', photo: photo('Stag & Doe') },
   // A Wedding.jpg dropped into src/assets shows up here on its own.
   { date: '2027', title: 'Wedding', text: 'The beginning of forever.', photo: photo('Wedding') },
 ]
@@ -128,6 +128,13 @@ const TALL_TRAVEL = 1
 // heights of scrolling before that.
 const LAND_AT = 0.62
 const FLIGHT = 0.55
+
+// A print counts as landed - and answers a hover - once no part of it is more
+// than SETTLED_PX from where it comes to rest. Its flight eases out, so it
+// spends a long stretch of scrolling creeping the last few px: waiting for it
+// to arrive exactly left prints that looked settled ignoring the mouse, and
+// always the ones at the bottom of the pile, which set off last.
+const SETTLED_PX = 4
 
 // The title starts out sitting TITLE_GAP px above the top of the stack, not
 // up at the top of the table with a screenful of empty table between it and
@@ -532,9 +539,11 @@ function Favourites({ photos, sizes }) {
       // Hover only lifts a print once it has landed in the spread (Story.css).
       // Without the gate, a cursor left resting over a spread print kept its
       // hover z-index as scrolling back up carried it home, and it rejoined
-      // the stack on top of the pile instead of in its place. Checked before
-      // the skip below, which can stop a hair short of e = 1.
-      const landed = local >= 1
+      // the stack on top of the pile instead of in its place. Landed means
+      // within SETTLED_PX of its spot: what's left of its flight is (1 - e) of
+      // `reach`. Checked before the skip below, which can stop a hair short
+      // of e = 1.
+      const landed = (1 - e) * place.reach < SETTLED_PX
       if (landed !== place.landed) {
         place.landed = landed
         el.toggleAttribute('data-landed', landed)
@@ -740,6 +749,13 @@ function Favourites({ photos, sizes }) {
           y: ((place.from.y - 50) / 100) * view - overhang / 2,
         }
         place.toPx = { x: spot.x, y: spot.y }
+        // The furthest any part of the print moves over its whole flight: the
+        // distance its centre travels, plus what the turn and the shrink from
+        // the stack's scale swing its corners through. `paint` reads how much
+        // of it is still to come.
+        const corner = Math.hypot(spot.w, slotHeight(spot.w, ratios[i], pad)) / 2
+        place.reach = Math.hypot(place.toPx.x - place.fromPx.x, place.toPx.y - place.fromPx.y)
+          + ((Math.abs(place.rot - place.from.rot) * Math.PI) / 180 + (stackScale.current - 1)) * corner
         place.lastE = null
       }
 
@@ -906,8 +922,16 @@ function Favourites({ photos, sizes }) {
                   {src
                     /* width/height only set the box's proportions before the
                        file arrives - CSS sizes it - so the stack is a pile of
-                       prints from the first frame, not a pile of empty mounts. */
-                    ? <img src={src} width={sizes[i]?.[0]} height={sizes[i]?.[1]} alt="" loading="lazy" draggable={false} onError={retryImage} />
+                       prints from the first frame, not a pile of empty mounts.
+                       decoding="sync": a print is redrawn while it moves - Safari
+                       redraws a layer at every new scale as the stack zooms out,
+                       and a phone short on memory drops decoded photos and has
+                       to decode them again. With the default (auto), a browser
+                       may decode a big photo in the background when it redraws
+                       it mid-scroll and paint that frame without it, so prints
+                       flickered blank as they zoomed out. Sync keeps the photo
+                       in the same frame as its print. */
+                    ? <img src={src} width={sizes[i]?.[0]} height={sizes[i]?.[1]} alt="" loading="lazy" decoding="sync" draggable={false} onError={retryImage} />
                     : (
                       /* The stand-in sits INSIDE the mount rather than replacing
                          it, so an empty wall previews the real one - white
