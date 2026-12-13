@@ -7,8 +7,10 @@
 --
 -- Every old password stops working, so a printed card, or a password a guest
 -- saved with "Remember my password", needs the new one. Usernames don't
--- change. Run fix-household-usernames.sql first if the usernames are about to
--- change too, so this list has the final ones.
+-- change here: if any is off the current rule (fix-household-usernames.sql
+-- hasn't been applied since the rule or a household's guests changed), the
+-- run stops with an error naming them and no password changes. Run that
+-- script with apply := true, then this one again.
 --
 -- Covered: every @wedding.local login that belongs to a household, except
 -- the usernames on the keep list below (the `test` login). Logins with no
@@ -35,6 +37,56 @@ begin
   return left(pw, 4) || '-' || right(pw, 4);
 end $$;
 
+-- Same clean-up as the login form (normalizeUsername in src/pages/Login.jsx)
+-- and create-household-logins.sql. pg_temp: gone after this run.
+create or replace function pg_temp.slug(s text) returns text
+language sql immutable
+as $$ select regexp_replace(lower(normalize(coalesce(s, ''), NFD)), '[^a-z0-9]', '', 'g') $$;
+
+-- The username rule: a copy of the one in create-household-logins.sql, which
+-- explains it. Keep the two word for word the same.
+create or replace function pg_temp.username_base(hh uuid) returns text
+language sql stable
+as $$
+  with g as (
+    select pg_temp.slug(g.first_name) as f, pg_temp.slug(g.last_name) as s
+    from public.guests g
+    where g.household_id = hh
+  )
+  select case
+    when count(*) = 0 or bool_or(f = '' or s = '') then null
+    when count(*) = 1 then min(f || s)
+    when count(*) = 2 then string_agg(f, '' order by f collate "C")
+    else string_agg(left(f, 1), '' order by left(f, 1) collate "C") || (select string_agg(left(d.s, 1), '' order by d.s collate "C") from (select distinct s from g) d)
+  end
+  from g
+$$;
+
+-- Stop before any password changes if a username is off the rule, so the
+-- list never goes out with an old name. A clash number on the end
+-- (tomsmith2) is fine; households fix-household-usernames skips (a guest
+-- missing a name) aren't checked.
+do $$
+declare
+  stale text;
+begin
+  select string_agg(x.username || ' should be ' || x.base, ', ' order by x.username)
+    into stale
+  from (
+    select split_part(u.email, '@', 1) as username, pg_temp.username_base(h.id) as base
+    from public.households h
+    join auth.users u on u.id = h.user_id
+    where u.email like '%@wedding.local'
+  ) x
+  where x.username <> all (array['test'])  -- keep list: the same as below
+    and x.base is not null
+    and x.username !~ ('^' || x.base || '[0-9]*$');
+
+  if stale is not null then
+    raise exception 'No password was changed. These usernames are off the current rule: %. Run fix-household-usernames.sql with apply := true, then this file again.', stale;
+  end if;
+end $$;
+
 -- `picked` calls a volatile function, so Postgres works it out exactly once:
 -- the password hashed into auth.users is the one in the result.
 with picked as (
@@ -42,7 +94,7 @@ with picked as (
   from public.households h
   join auth.users u on u.id = h.user_id
   where u.email like '%@wedding.local'
-    and split_part(u.email, '@', 1) <> all (array['test'])  -- keep list
+    and split_part(u.email, '@', 1) <> all (array['test'])  -- keep list: the same as above
 ),
 changed as (
   update auth.users u

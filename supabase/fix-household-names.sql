@@ -24,6 +24,18 @@ create or replace function pg_temp.slug(s text) returns text
 language sql immutable
 as $$ select regexp_replace(lower(normalize(coalesce(s, ''), NFD)), '[^a-z0-9]', '', 'g') $$;
 
+-- The household name rule. fix-household-usernames.sql has a copy: keep the
+-- two word for word the same.
+create or replace function pg_temp.household_name(hh uuid) returns text
+language sql stable
+as $$
+  select case when count(*) = 0 or bool_or(pg_temp.slug(g.first_name) = '') then null
+              else string_agg(pg_temp.slug(g.first_name), '-' order by pg_temp.slug(g.first_name) collate "C")
+         end
+  from public.guests g
+  where g.household_id = hh
+$$;
+
 drop table if exists pg_temp.household_name_fix;
 create temp table household_name_fix (
   household_id uuid primary key,
@@ -46,10 +58,7 @@ begin
                             order by pg_temp.slug(g.first_name) collate "C")
             from public.guests g where g.household_id = h.id),
          h.display_name,
-         (select case when count(*) = 0 or bool_or(pg_temp.slug(g.first_name) = '') then null
-                      else string_agg(pg_temp.slug(g.first_name), '-' order by pg_temp.slug(g.first_name) collate "C")
-                 end
-            from public.guests g where g.household_id = h.id)
+         pg_temp.household_name(h.id)
   from public.households h
   left join auth.users u on u.id = h.user_id;
 
