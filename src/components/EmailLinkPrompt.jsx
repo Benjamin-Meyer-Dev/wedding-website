@@ -163,7 +163,7 @@ export default function EmailLinkPrompt({ ready = true, onDone }) {
                     : 'Failed to send, please try again.'}
                 </p>
               )}
-              <div className="elp-actions">
+              <div className="elp-actions elp-actions--even">
                 <button type="button" className="elp-btn elp-btn--ghost" onClick={decline} disabled={busy}>
                   <X /> No thanks
                 </button>

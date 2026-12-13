@@ -64,12 +64,13 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
 
   // the sign-in page's show/hide (togglePassword in Login.jsx): the text blurs
   // out, the box swaps between dots and letters while it's hidden, then blurs
-  // back in. 110ms matches the color / text-shadow transition in Settings.css.
+  // back in. 300ms in all = --dur-base, the eye's flip, with the swap at the
+  // midpoint; each half matches the color / text-shadow transition in Settings.css.
   const toggleShown = (key) => {
     setToggling((t) => ({ ...t, [key]: true }))
     timersRef.current.push(
-      setTimeout(() => setShown((s) => ({ ...s, [key]: !s[key] })), 110),
-      setTimeout(() => setToggling((t) => ({ ...t, [key]: false })), 220),
+      setTimeout(() => setShown((s) => ({ ...s, [key]: !s[key] })), 150),
+      setTimeout(() => setToggling((t) => ({ ...t, [key]: false })), 300),
     )
   }
 

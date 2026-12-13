@@ -173,6 +173,14 @@ body:has(.elp-overlay--handoff:not(.elp-overlay--out)) .elp-overlay--out:not(.el
   transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
               color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
+/* both buttons share the row equally, so "No thanks" matches the send button.
+   At half the row, "Email me the link" only fits on one line with the side
+   padding trimmed to 12px; nowrap keeps it from breaking even if a font runs wide */
+.elp-actions--even .elp-btn {
+  flex: 1 1 0;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
 .elp-btn svg { width: 14px; height: 14px; }
 .elp-btn:hover:not(:disabled) { background: var(--accent-deep); border-color: var(--accent-deep); }
 .elp-btn:disabled { opacity: 0.55; cursor: default; }
@@ -208,4 +216,6 @@ body:has(.elp-overlay--handoff:not(.elp-overlay--out)) .elp-overlay--out:not(.el
   .elp-body { padding: 24px 20px 20px; }
   .elp-actions { flex-direction: column-reverse; align-items: stretch; }
   .elp-btn { padding: 12px 20px; }
+  /* stacked, they're already full width; a 0 basis in a column would fight the height */
+  .elp-actions--even .elp-btn { flex: none; }
 }

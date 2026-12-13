@@ -57,10 +57,12 @@ export default function Login() {
     return () => clearTimeout(t)
   }, [alert])
 
+  // Blur out, swap dots/letters at the midpoint (the eye is edge-on then),
+  // blur back in. 300ms in all = --dur-base, the eye's flip in Login.css.
   const togglePassword = () => {
     setPwAnimating(true)
-    setTimeout(() => setShowPassword(s => !s), 110)
-    setTimeout(() => setPwAnimating(false), 220)
+    setTimeout(() => setShowPassword(s => !s), 150)
+    setTimeout(() => setPwAnimating(false), 300)
   }
 
   const handleSubmit = async (e) => {

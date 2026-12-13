@@ -76,10 +76,11 @@
   padding-right: 48px; /* clear of the eye */
   text-shadow: 0 0 0 transparent;
   /* EmailPrompt.css's transition plus the show/hide blur: color / text-shadow
-     stay at 110ms, timed against the 110ms swap in SettingsDialog.jsx's
-     toggleShown (as on the sign-in page, Login.css) */
+     take half of --dur-base each way, so the blur lasts as long as the eye's
+     flip. Timed against the 150ms swap in SettingsDialog.jsx's toggleShown
+     (as on the sign-in page, Login.css) */
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
-              color 110ms ease, text-shadow 110ms ease;
+              color calc(var(--dur-base) / 2) var(--ease-in-out), text-shadow calc(var(--dur-base) / 2) var(--ease-in-out);
 }
 .elp-field .stg-pw input.is-toggling {
   color: transparent;
