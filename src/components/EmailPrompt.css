@@ -6,9 +6,10 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  /* a card taller than the screen (Settings on a short phone) scrolls rather
-     than being cut off top and bottom: the grid row grows past the overlay,
-     so the card starts at the top */
+  /* a card taller than the screen scrolls rather than being cut off top and
+     bottom: the grid row grows past the overlay, so the card starts at the
+     top. Only a safety net: Settings, the tall one, scales itself to fit
+     (SettingsDialog.jsx) */
   overflow-y: auto;
   overscroll-behavior: contain;
   /* a flat tint, no backdrop-filter: blurring the full screen (with the

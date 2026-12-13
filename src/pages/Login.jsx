@@ -39,7 +39,10 @@ export default function Login() {
   const [username, setUsername] = useState(readSavedUsername)
   const [rememberUsername, setRememberUsername] = useState(true)
   const [password, setPassword] = useState('')
+  // the eye flips the moment it's clicked; the box only swaps dots/letters at
+  // the blur's midpoint (togglePassword below)
   const [showPassword, setShowPassword] = useState(false)
+  const [pwTextShown, setPwTextShown] = useState(false)
   const [pwAnimating, setPwAnimating] = useState(false)
   // Errors surface as a toast pill at the top of the screen (no inline text).
   // `id` keys the element so back-to-back failures replay the drop-in.
@@ -57,11 +60,15 @@ export default function Login() {
     return () => clearTimeout(t)
   }, [alert])
 
-  // Blur out, swap dots/letters at the midpoint (the eye is edge-on then),
-  // blur back in. 300ms in all = --dur-base, the eye's flip in Login.css.
+  // The eye starts its flip and the text starts blurring out on the same
+  // click; the box swaps dots/letters at the midpoint (the eye is edge-on
+  // then) and blurs back in. 300ms in all = --dur-base, the eye's flip in
+  // Login.css.
   const togglePassword = () => {
+    const next = !showPassword
+    setShowPassword(next)
     setPwAnimating(true)
-    setTimeout(() => setShowPassword(s => !s), 150)
+    setTimeout(() => setPwTextShown(next), 150)
     setTimeout(() => setPwAnimating(false), 300)
   }
 
@@ -169,7 +176,7 @@ export default function Login() {
             <span className="field-lbl">Password</span>
             <div className="field-input-wrap">
               <input
-                type={showPassword ? 'text' : 'password'}
+                type={pwTextShown ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

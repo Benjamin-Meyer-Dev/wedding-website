@@ -11,7 +11,7 @@ const MIN_PASSWORD = 6 // Supabase's floor; a stricter project setting surfaces 
 
 // Household settings: shows the login's username (read-only — usernames are
 // assigned, see supabase/create-household-logins.sql), brings back the "email
-// me the website link" popup, and changes the password.
+// me the website link" popup (its Cancel returns here), and changes the password.
 // Shares the popup look of EmailLinkPrompt (EmailPrompt.css).
 // `welcome`: opened for the guest on their first visit (FirstVisitPrompts.jsx)
 // rather than from the menu. It adds a line saying why, and where to find
@@ -24,8 +24,11 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
   const [current, setCurrent] = useState(recallPassword)
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  // which of the three boxes are showing their password, each on its own eye
+  // which of the three boxes are showing their password, each on its own eye:
+  // `shown` flips the eye on the click, `revealed` swaps the box between dots
+  // and letters at the blur's midpoint (toggleShown below)
   const [shown, setShown] = useState({})
+  const [revealed, setRevealed] = useState({})
   // which boxes are mid show/hide blur (.is-toggling in Settings.css)
   const [toggling, setToggling] = useState({})
   const [busy, setBusy] = useState(false)
@@ -33,9 +36,12 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
   const [done, setDone] = useState(false)
   const [closing, setClosing] = useState(false)
   // "Email me the link": this card fades out as the email popup takes over,
-  // and is unmounted (`gone`) once it has
+  // and is unmounted (`gone`) once it has. The state above stays, so the
+  // email popup's Cancel brings the card back as it was (`back`)
   const [emailOpen, setEmailOpen] = useState(false)
   const [gone, setGone] = useState(false)
+  const [back, setBack] = useState(false)
+  const goneTimerRef = useRef(null)
   const timersRef = useRef([])
   const cardRef = useRef(null)
   const bodyRef = useRef(null)
@@ -48,17 +54,36 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
     })
   }, [])
 
-  // same height-glide as EmailLinkPrompt when the form swaps to the done note
+  // Same height-glide as EmailLinkPrompt when the form swaps to the done note,
+  // plus a fit: the card never scrolls, at any window size. Short screens
+  // tighten its spacing first (Settings.css); if it's still taller than the
+  // room, it's scaled down to fit, with negative margins giving the space back
+  // so the overlay doesn't scroll over the unscaled box. `scale` (a transform)
+  // rather than `zoom`: the inputs keep a 16px computed font, so iOS doesn't
+  // zoom in on focus, and offsetHeight stays the unscaled height, so this
+  // can't feed back on itself. Runs again when the card comes back from the
+  // email popup: it's a new card.
   useLayoutEffect(() => {
     const card = cardRef.current
     const body = bodyRef.current
     if (!card || !body) return
-    const setH = () => { card.style.height = `${body.offsetHeight}px` }
-    setH()
-    const ro = new ResizeObserver(setH)
+    const overlay = card.parentElement
+    const fit = () => {
+      const h = body.offsetHeight
+      const pad = getComputedStyle(overlay)
+      // 2px spare so rounding can never tip it into a scrollbar
+      const room = overlay.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) - 2
+      const s = Math.min(1, room / h)
+      card.style.height = `${h}px`
+      card.style.scale = String(s)
+      card.style.marginBlock = `${((s - 1) * h) / 2}px`
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
     ro.observe(body)
+    ro.observe(overlay) // the window resizing
     return () => ro.disconnect()
-  }, [])
+  }, [gone])
 
   const close = () => {
     if (closing) return
@@ -66,26 +91,45 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
     timersRef.current.push(setTimeout(onClose, 320))
   }
 
-  // Swap to the email popup rather than stack it on this one. Settings is
-  // finished with once it's open: closing that popup closes Settings too.
+  // Swap to the email popup rather than stack it on this one. Its Cancel swaps
+  // back (backFromEmail); once it has sent, it closes Settings too (emailClosed).
   const openEmail = () => {
     if (closing) return
     document.activeElement?.blur?.()
     setClosing(true)
     setEmailOpen(true)
-    timersRef.current.push(setTimeout(() => setGone(true), 320))
+    goneTimerRef.current = setTimeout(() => setGone(true), 320)
+    timersRef.current.push(goneTimerRef.current)
+  }
+
+  // As the email popup starts to fade: this card comes back in by handoff
+  // (EmailPrompt.css), taking over the tint. A Cancel straight after opening
+  // can beat the unmount, so that's called off too.
+  const backFromEmail = () => {
+    clearTimeout(goneTimerRef.current)
+    setGone(false)
+    setClosing(false)
+    setBack(true)
+  }
+
+  const emailClosed = (outcome) => {
+    if (outcome === 'cancelled') setEmailOpen(false)
+    else onClose()
   }
 
   useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
 
-  // the sign-in page's show/hide (togglePassword in Login.jsx): the text blurs
-  // out, the box swaps between dots and letters while it's hidden, then blurs
-  // back in. 300ms in all = --dur-base, the eye's flip, with the swap at the
-  // midpoint; each half matches the color / text-shadow transition in Settings.css.
+  // the sign-in page's show/hide (togglePassword in Login.jsx): the eye starts
+  // its flip and the text starts blurring out on the same click, the box swaps
+  // between dots and letters while it's hidden, then blurs back in. 300ms in
+  // all = --dur-base, the eye's flip, with the swap at the midpoint; each half
+  // matches the color / text-shadow transition in Settings.css.
   const toggleShown = (key) => {
+    const next = !shown[key]
+    setShown((s) => ({ ...s, [key]: next }))
     setToggling((t) => ({ ...t, [key]: true }))
     timersRef.current.push(
-      setTimeout(() => setShown((s) => ({ ...s, [key]: !s[key] })), 150),
+      setTimeout(() => setRevealed((r) => ({ ...r, [key]: next })), 150),
       setTimeout(() => setToggling((t) => ({ ...t, [key]: false })), 300),
     )
   }
@@ -126,7 +170,7 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
         <span>{label}</span>
         <div className="stg-pw">
           <input
-            type={isShown ? 'text' : 'password'}
+            type={revealed[key] ? 'text' : 'password'}
             value={value}
             autoComplete={autoComplete}
             maxLength={128}
@@ -154,14 +198,14 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
     <>
       {!gone && (
         <div
-          className={`elp-overlay${handoff ? ' elp-overlay--handoff' : ''}${closing ? ' elp-overlay--out' : ''}`}
+          className={`elp-overlay stg-overlay${handoff || back ? ' elp-overlay--handoff' : ''}${closing ? ' elp-overlay--out' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label="Settings"
         >
           {/* closes from the X only: no outside-click or Escape, so a stray tap
               can't throw away a half-typed password */}
-          <div className={`elp-card${done ? ' elp-card--sent' : ''}`} ref={cardRef}>
+          <div className={`elp-card stg-card${done ? ' elp-card--sent' : ''}`} ref={cardRef}>
             <div className="elp-body" ref={bodyRef}>
               {done ? (
                 <div className="elp-sent">
@@ -190,17 +234,13 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
                     <p>{username}</p>
                   </div>
 
-                  <section className="stg-section">
+                  {/* "Email me", not "Email me the link": the heading says what,
+                      and the longer label wouldn't fit beside it on a phone */}
+                  <section className="stg-link">
                     <h3 className="stg-form-head">Website link</h3>
-                    <p className="elp-text">
-                      We can email you a link to our website, so it&rsquo;s easy to find
-                      whenever you need it.
-                    </p>
-                    <div className="elp-actions stg-actions">
-                      <button type="button" className="elp-btn elp-btn--ghost" onClick={openEmail} disabled={busy}>
-                        <Mail /> Email me the link
-                      </button>
-                    </div>
+                    <button type="button" className="elp-btn elp-btn--ghost" onClick={openEmail} disabled={busy}>
+                      <Mail /> Email me
+                    </button>
                   </section>
 
                   <form className="stg-form" onSubmit={submit} noValidate>
@@ -228,7 +268,7 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
           </div>
         </div>
       )}
-      {emailOpen && <EmailLinkPrompt fromSettings onClose={onClose} />}
+      {emailOpen && <EmailLinkPrompt fromSettings onCancel={backFromEmail} onClose={emailClosed} />}
     </>,
     document.body,
   )

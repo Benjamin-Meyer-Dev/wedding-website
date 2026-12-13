@@ -21,9 +21,10 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/
 // follow on (FirstVisitPrompts.jsx).
 // `fromSettings`: opened from Settings' "Email me the link" instead. It opens
 // straight away, taking over from the Settings card as that one closes
-// (handoff, EmailPrompt.css), fills in the address last sent to, and its
-// Cancel just closes. `onClose` is called once it has faded out.
-export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = false, onClose }) {
+// (handoff, EmailPrompt.css), and fills in the address last sent to. Its
+// Cancel calls `onCancel` as it starts to fade, so Settings can come back in.
+// `onClose` is called once it has faded out, with 'sent' or 'cancelled'.
+export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = false, onCancel, onClose }) {
   const { householdId, guests } = useHousehold()
   const names = joinNames(guests)
   // the household hasn't been asked yet; opens once `ready`
@@ -55,10 +56,10 @@ export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = f
   }, [open])
 
   // play the fade-out, then unmount once it has finished
-  const close = () => {
+  const close = (outcome) => {
     setClosing(true)
     onDone?.('answered')
-    timersRef.current.push(setTimeout(() => { setOpen(false); onClose?.() }, 320))
+    timersRef.current.push(setTimeout(() => { setOpen(false); onClose?.(outcome) }, 320))
   }
 
   useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
@@ -100,9 +101,11 @@ export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = f
 
   const decline = async () => {
     inputRef.current?.blur()
-    close()
-    // from Settings it's only a Cancel: the household was asked long ago
-    if (!fromSettings) await stampPrompted({})
+    close('cancelled')
+    // from Settings it's only a Cancel, back to Settings: the household was
+    // asked long ago
+    if (fromSettings) onCancel?.()
+    else await stampPrompted({})
   }
 
   const send = async () => {
@@ -129,7 +132,7 @@ export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = f
     inputRef.current?.blur()
     setSent(true)
     // let the "Sent!" note land, then fade the whole popup away
-    timersRef.current.push(setTimeout(close, 2000))
+    timersRef.current.push(setTimeout(() => close('sent'), 2000))
   }
 
   if (!open || !householdId) return null
