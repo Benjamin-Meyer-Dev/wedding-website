@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Eye, EyeOff, X } from 'lucide-react'
+import { Check, Eye, EyeOff, Settings as IconSettings, X } from 'lucide-react'
 import { supabase, verifyPassword } from '../lib/Supabase'
 import { recallPassword, rememberPassword } from '../lib/RememberedPassword.js'
 import './EmailPrompt.css'
@@ -11,7 +11,11 @@ const MIN_PASSWORD = 6 // Supabase's floor; a stricter project setting surfaces 
 // Household settings: shows the login's username (read-only — usernames are
 // assigned, see supabase/create-household-logins.sql) and changes the password.
 // Shares the popup look of EmailLinkPrompt (EmailPrompt.css).
-export default function SettingsDialog({ onClose }) {
+// `welcome`: opened for the guest on their first visit (FirstVisitPrompts.jsx)
+// rather than from the menu. It adds a line saying why, and where to find
+// Settings again, plus a "Not now" button. `handoff`: it opens as the email
+// popup closes, so the card waits for that one to clear (EmailPrompt.css).
+export default function SettingsDialog({ onClose, welcome = false, handoff = false }) {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   // filled from sign-in when this tab has it (RememberedPassword.js)
@@ -97,7 +101,7 @@ export default function SettingsDialog({ onClose }) {
   // otherwise trap the fixed overlay inside the bar
   return createPortal(
     <div
-      className={`elp-overlay${closing ? ' elp-overlay--out' : ''}`}
+      className={`elp-overlay${handoff ? ' elp-overlay--handoff' : ''}${closing ? ' elp-overlay--out' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="Settings"
@@ -117,6 +121,14 @@ export default function SettingsDialog({ onClose }) {
                 <X />
               </button>
               <h2 className="elp-title">Settings</h2>
+              {welcome && (
+                <p className="elp-text">
+                  Welcome! If you&rsquo;d like, you can change the password we gave you to
+                  one that&rsquo;s easier to remember. You can come back here any time
+                  from Settings <IconSettings className="stg-inline-icon" aria-hidden="true" /> in
+                  the menu.
+                </p>
+              )}
 
               <div className="stg-username">
                 <span>Username</span>
@@ -138,7 +150,12 @@ export default function SettingsDialog({ onClose }) {
                 {pwInput(next, setNext, 'New password', 'new-password')}
                 {pwInput(confirm, setConfirm, 'Confirm new password', 'new-password')}
                 {error && <p className="elp-error" role="alert">{error}</p>}
-                <div className="elp-actions stg-actions">
+                <div className={`elp-actions${welcome ? '' : ' stg-actions'}`}>
+                  {welcome && (
+                    <button type="button" className="elp-btn elp-btn--ghost" onClick={close} disabled={busy}>
+                      Not now
+                    </button>
+                  )}
                   <button type="submit" className="elp-btn" disabled={busy}>
                     {busy ? 'Saving…' : 'Update password'}
                   </button>

@@ -3,7 +3,7 @@ import NavBar from './components/NavBar.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import LoadingScreen from './components/LoadingScreen.jsx'
-import EmailLinkPrompt from './components/EmailLinkPrompt.jsx'
+import FirstVisitPrompts from './components/FirstVisitPrompts.jsx'
 import BackgroundOrbs from './components/BackgroundOrbs.jsx'
 import SceneDecor from './components/SceneDecor.jsx'
 import { supabase } from './lib/Supabase'
@@ -368,8 +368,9 @@ export default function App() {
                     <Scene page={page} />
                   </Suspense>
                 </main>
-                {/* one-time "email me the site link" offer; renders nothing once answered */}
-                <EmailLinkPrompt ready={introSettled} />
+                {/* one-time "email me the site link" offer, then Settings to
+                    change the password; render nothing once answered */}
+                <FirstVisitPrompts ready={introSettled} />
               </>
             )}
           </HouseholdProvider>

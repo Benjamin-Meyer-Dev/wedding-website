@@ -88,6 +88,14 @@
 .stg-show svg { width: 15px; height: 15px; }
 .stg-show:hover { color: var(--accent); background: rgba(58, 111, 149, 0.08); }
 
+/* the gear in the first-visit welcome line, sat on the text's baseline */
+.stg-inline-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.22em;
+  color: var(--accent);
+}
+
 /* one button (closing is the X), so centre it rather than space-between */
 .stg-actions { justify-content: center; }
 

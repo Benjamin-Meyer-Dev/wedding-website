@@ -1,17 +1,15 @@
 // Creates one login per household that doesn't have one yet, and writes the
 // usernames + passwords to household-logins.csv for printing the invitations.
 //
-// Username = every guest's first initial plus surname, lowercased with
-// accents/spaces/punctuation stripped. Guests who share a surname share it
-// once, their initials in front in alphabetical order; different surnames
-// follow one another alphabetically:
-//   Tom Smith                                 -> tsmith
-//   Anna & Tom Smith (or Tom & Anna)          -> atsmith
-//   Anna Smith & Tom Jones                    -> tjonesasmith
-//   Diego, Elena, Luis, Maria & Sofia Garcia  -> delmsgarcia
-//   a second Anna & Tom Smith household       -> atsmith2
+// Username, lowercased with accents/spaces/punctuation stripped:
+//   one guest       first name + surname                 Tom Smith              -> tomsmith
+//   two guests      both first names, in list order      Anna Smith & Tom Jones -> annatom
+//   three or more   everyone's first initials, then      Luis, Diego & Elena Garcia -> delg
+//                   each surname's initial (both         Luis & Diego Garcia,
+//                   alphabetical)                        Elena Lopez            -> delgl
+//   a second Tom Smith household                                                -> tomsmith2
 // The login form (src/pages/Login.jsx) normalises what guests type the same
-// way, so "A.T. Smith" or "at-smith" both work.
+// way, so "Anna & Tom" or "D.E.L.G." both work.
 //
 // Needs SUPABASE_SERVICE_ROLE_KEY in .env.local (Dashboard → Project Settings
 // → API). That key bypasses all security — it lives only on this machine and
@@ -46,21 +44,22 @@ const supabase = createClient(url, serviceKey, { auth: { persistSession: false }
 // Keep in sync with normalizeUsername in src/pages/Login.jsx
 const slug = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
 
-// The username rule above, minus the clash number. Keep in sync with the
-// SQL-editor version, supabase/create-household-logins.sql. Returns null when
-// a guest's first or last name has no a-z/0-9 letters to build from.
-function usernameBase(guests) {
-  const initialsBySurname = new Map()
-  for (const g of guests) {
-    const surname = slug(g.last_name ?? '')
-    const initial = slug(g.first_name ?? '')[0]
-    if (!surname || !initial) return null
-    initialsBySurname.set(surname, [...(initialsBySurname.get(surname) ?? []), initial])
-  }
-  return [...initialsBySurname.keys()]
-    .sort()
-    .map((surname) => initialsBySurname.get(surname).sort().join('') + surname)
-    .join('')
+// The username rule above, minus the clash number. Keep in sync with
+// pg_temp.username_base in supabase/create-household-logins.sql. "List order"
+// (a couple's names) comes from display_name (first-name slugs in guest-list
+// order: anna-tom); guests it doesn't name go after, alphabetically.
+// Returns null when there are no guests, or a guest's first or last name has
+// no a-z/0-9 letters to build from.
+function usernameBase(displayName, guests) {
+  const order = (displayName ?? '').split('-')
+  const rank = (f) => (order.includes(f) ? order.indexOf(f) : Infinity)
+  const people = guests.map((g) => ({ f: slug(g.first_name ?? ''), s: slug(g.last_name ?? '') }))
+  if (!people.length || people.some((p) => !p.f || !p.s)) return null
+  people.sort((a, b) => rank(a.f) - rank(b.f) || (a.f < b.f ? -1 : a.f > b.f ? 1 : 0))
+  if (people.length === 1) return people[0].f + people[0].s
+  if (people.length === 2) return people[0].f + people[1].f
+  const surnames = [...new Set(people.map((p) => p.s))].sort()
+  return people.map((p) => p.f[0]).sort().join('') + surnames.map((s) => s[0]).join('')
 }
 
 // no 0/o, 1/l/i — the password gets read off a printed card
@@ -98,7 +97,7 @@ const skipped = []
 for (const h of households) {
   if (h.user_id) continue
   const guests = [...h.guests].sort((a, b) => a.first_name.localeCompare(b.first_name))
-  const base = guests.length ? usernameBase(guests) : null
+  const base = usernameBase(h.display_name, guests)
   if (!base) {
     skipped.push(`${h.display_name}: ${guests.length ? 'a guest is missing a first or last name' : 'no guests'}`)
     continue

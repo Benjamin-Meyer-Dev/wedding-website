@@ -6,10 +6,30 @@
   display: grid;
   place-items: center;
   padding: 20px;
+  /* a card taller than the screen (Settings on a short phone) scrolls rather
+     than being cut off top and bottom: the grid row grows past the overlay,
+     so the card starts at the top */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   /* a flat tint, no backdrop-filter: blurring the full screen (with the
      animated orbs behind it) re-rasterised every frame of the fade in/out */
   background: rgba(21, 50, 74, 0.44);
   animation: elp-fade var(--dur-base) var(--ease-out);
+}
+
+/* handoff: this popup opens as another is closing (the email offer making
+   way for Settings). Crossfading the two tints dipped the dim for ~100ms (they
+   start a frame apart, and two half-faded tints stack lighter than one), so
+   instead the incoming overlay takes over the tint at full strength and the
+   outgoing one drops its own, fading only its card. The new card waits for the
+   old one to clear first. */
+.elp-overlay--handoff:not(.elp-overlay--out) { animation: none; }
+.elp-overlay--handoff:not(.elp-overlay--out) .elp-card {
+  animation-delay: var(--dur-fast);
+  animation-fill-mode: both;
+}
+body:has(.elp-overlay--handoff:not(.elp-overlay--out)) .elp-overlay--out:not(.elp-overlay--handoff) {
+  background: transparent;
 }
 @keyframes elp-fade {
   from { opacity: 0; }

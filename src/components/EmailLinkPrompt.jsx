@@ -15,7 +15,10 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/
 // returning guest's reload mounts this beneath the loading screen, and opening
 // straight away dropped the card on top of the half-faded monogram while the
 // homepage was still building in.
-export default function EmailLinkPrompt({ ready = true }) {
+// `onDone`: told 'skipped' when this household was already asked, or
+// 'answered' as the popup starts to close, so the next first-visit popup can
+// follow on (FirstVisitPrompts.jsx).
+export default function EmailLinkPrompt({ ready = true, onDone }) {
   const { householdId, guests } = useHousehold()
   const names = joinNames(guests)
   // the household hasn't been asked yet; opens once `ready`
@@ -49,6 +52,7 @@ export default function EmailLinkPrompt({ ready = true }) {
   // play the fade-out, then unmount once it has finished
   const close = () => {
     setClosing(true)
+    onDone?.('answered')
     timersRef.current.push(setTimeout(() => setOpen(false), 320))
   }
 
@@ -63,11 +67,12 @@ export default function EmailLinkPrompt({ ready = true }) {
       .eq('id', householdId)
       .maybeSingle()
       .then(({ data, error: qError }) => {
-        if (cancelled || qError || !data || data.email_prompted_at) return
-        setDue(true)
+        if (cancelled) return
+        if (qError || !data || data.email_prompted_at) onDone?.('skipped')
+        else setDue(true)
       })
     return () => { cancelled = true }
-  }, [householdId])
+  }, [householdId, onDone])
 
   // After a sign-in the intro is long over, so this opens immediately: the
   // popup (z 60) mounts UNDER the sign-in curtain (z 70) and is already in

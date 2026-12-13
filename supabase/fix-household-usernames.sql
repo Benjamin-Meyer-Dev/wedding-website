@@ -1,8 +1,9 @@
 -- Renames existing household logins to the current username rule (the one in
--- create-household-logins.sql): every guest's first initial plus surname,
--- initials alphabetical within a surname, surnames alphabetical.
---   smith       -> atsmith        (Anna & Tom Smith)
---   jonessmith  -> tjonesasmith   (Anna Smith & Tom Jones)
+-- create-household-logins.sql):
+--   one guest       first name + surname                                 tomsmith
+--   two guests      both first names, in guest-list order                annatom
+--   three or more   everyone's first initials, then each surname's       delg, delgl
+--                   initial (both alphabetical)
 --
 -- Renamed in place: each household keeps the same login, password and RSVPs,
 -- and anyone already signed in stays signed in. Only the username changes, so
@@ -16,7 +17,7 @@
 --      reads "renamed".
 -- Re-running afterwards is safe: everything shows "unchanged".
 --
--- Clashes get a number (atsmith2), handed out in the order the households
+-- Clashes get a number (tomsmith2), handed out in the order the households
 -- were created, exactly as create-household-logins does. Households with a
 -- guest missing a first or last name keep their old username (status
 -- "skipped"); fill the name in and run again. Usernames on the `keep` list
@@ -28,6 +29,29 @@
 create or replace function pg_temp.slug(s text) returns text
 language sql immutable
 as $$ select regexp_replace(lower(normalize(coalesce(s, ''), NFD)), '[^a-z0-9]', '', 'g') $$;
+
+-- The username rule: a copy of the one in create-household-logins.sql, which
+-- explains it. Keep the two word for word the same.
+create or replace function pg_temp.username_base(hh uuid) returns text
+language sql stable
+as $$
+  with g as (
+    select pg_temp.slug(g.first_name) as f, pg_temp.slug(g.last_name) as s,
+           row_number() over (
+             order by array_position(string_to_array(h.display_name, '-'), pg_temp.slug(g.first_name)) nulls last,
+                      pg_temp.slug(g.first_name) collate "C", g.id) as pos
+    from public.guests g
+    join public.households h on h.id = g.household_id
+    where g.household_id = hh
+  )
+  select case
+    when count(*) = 0 or bool_or(f = '' or s = '') then null
+    when count(*) = 1 then min(f || s)
+    when count(*) = 2 then string_agg(f, '' order by pos)
+    else string_agg(left(f, 1), '' order by left(f, 1) collate "C") || (select string_agg(left(d.s, 1), '' order by d.s collate "C") from (select distinct s from g) d)
+  end
+  from g
+$$;
 
 drop table if exists pg_temp.username_fix;
 create temp table username_fix (
@@ -43,7 +67,7 @@ create temp table username_fix (
 
 do $$
 declare
-  apply boolean := true;   -- false: preview only. true: rename.
+  apply boolean := false;  -- false: preview only. true: rename.
   keep  text[] := array['test'];  -- usernames that are never renamed
   taken text[];
   h     record;
@@ -57,24 +81,7 @@ begin
             from public.guests g where g.household_id = hh.id),
          split_part(u.email, '@', 1),
          null,
-         case
-           when not exists (select 1 from public.guests g where g.household_id = hh.id) then null
-           when exists (select 1 from public.guests g
-                        where g.household_id = hh.id
-                          and (pg_temp.slug(g.last_name) = '' or pg_temp.slug(g.first_name) = '')) then null
-           else (
-             -- each surname (alphabetical) led by its guests' initials (alphabetical)
-             select string_agg(grp.initials || grp.surname, '' order by grp.surname collate "C")
-             from (
-               select n.surname, string_agg(n.initial, '' order by n.initial collate "C") as initials
-               from (
-                 select pg_temp.slug(g.last_name) as surname,
-                        left(pg_temp.slug(g.first_name), 1) as initial
-                 from public.guests g where g.household_id = hh.id
-               ) n
-               group by n.surname
-             ) grp)
-         end,
+         pg_temp.username_base(hh.id),
          u.id,
          hh.created_at
   from public.households hh
@@ -87,7 +94,7 @@ begin
   where old_username = any(keep);
 
   update username_fix
-  set status = 'skipped: a guest is missing a first or last name', new_username = old_username
+  set status = 'skipped: no guests, or a guest is missing a first or last name', new_username = old_username
   where base is null and status is null;
 
   -- ---------- 2. Hand out names in creation order, numbering clashes ----------
