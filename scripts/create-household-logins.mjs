@@ -3,7 +3,7 @@
 //
 // Username, lowercased with accents/spaces/punctuation stripped:
 //   one guest       first name + surname                 Tom Smith              -> tomsmith
-//   two guests      both first names, in list order      Anna Smith & Tom Jones -> annatom
+//   two guests      both first names, alphabetical       Tom Jones & Anna Smith -> annatom
 //   three or more   everyone's first initials, then      Luis, Diego & Elena Garcia -> delg
 //                   each surname's initial (both         Luis & Diego Garcia,
 //                   alphabetical)                        Elena Lopez            -> delgl
@@ -45,17 +45,14 @@ const supabase = createClient(url, serviceKey, { auth: { persistSession: false }
 const slug = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '')
 
 // The username rule above, minus the clash number. Keep in sync with
-// pg_temp.username_base in supabase/create-household-logins.sql. "List order"
-// (a couple's names) comes from display_name (first-name slugs in guest-list
-// order: anna-tom); guests it doesn't name go after, alphabetically.
+// pg_temp.username_base in supabase/create-household-logins.sql. Everything
+// is alphabetical (plain code-point order, like collate "C").
 // Returns null when there are no guests, or a guest's first or last name has
 // no a-z/0-9 letters to build from.
-function usernameBase(displayName, guests) {
-  const order = (displayName ?? '').split('-')
-  const rank = (f) => (order.includes(f) ? order.indexOf(f) : Infinity)
+function usernameBase(guests) {
   const people = guests.map((g) => ({ f: slug(g.first_name ?? ''), s: slug(g.last_name ?? '') }))
   if (!people.length || people.some((p) => !p.f || !p.s)) return null
-  people.sort((a, b) => rank(a.f) - rank(b.f) || (a.f < b.f ? -1 : a.f > b.f ? 1 : 0))
+  people.sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0))
   if (people.length === 1) return people[0].f + people[0].s
   if (people.length === 2) return people[0].f + people[1].f
   const surnames = [...new Set(people.map((p) => p.s))].sort()
@@ -97,7 +94,7 @@ const skipped = []
 for (const h of households) {
   if (h.user_id) continue
   const guests = [...h.guests].sort((a, b) => a.first_name.localeCompare(b.first_name))
-  const base = usernameBase(h.display_name, guests)
+  const base = usernameBase(guests)
   if (!base) {
     skipped.push(`${h.display_name}: ${guests.length ? 'a guest is missing a first or last name' : 'no guests'}`)
     continue

@@ -158,7 +158,7 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
               {welcome && (
                 <p className="elp-text">
                   Welcome! If you&rsquo;d like, you can change the password we gave you to
-                  one that&rsquo;s easier to remember. You can come back here any time
+                  one that&rsquo;s easier to remember. You can come back here any time,
                   from Settings <IconSettings className="stg-inline-icon" aria-hidden="true" /> in
                   the menu.
                 </p>

@@ -3,7 +3,7 @@
 -- (pg_temp.username_base below), lowercased with accents/spaces/punctuation
 -- stripped:
 --   one guest       first name + surname               Tom Smith                -> tomsmith
---   two guests      both first names, in list order    Anna Smith & Tom Jones   -> annatom
+--   two guests      both first names, alphabetical     Tom Jones & Anna Smith   -> annatom
 --   three or more   everyone's first initials, then    Luis, Diego & Elena Garcia -> delg
 --                   each surname's initial (both       Luis & Diego Garcia,
 --                   alphabetical)                      Elena Lopez              -> delgl
@@ -30,26 +30,21 @@ as $$ select regexp_replace(lower(normalize(coalesce(s, ''), NFD)), '[^a-z0-9]',
 -- the same in every script that has it (fix-household-usernames.sql, the
 -- supabase/local/ scripts) and in step with usernameBase() in
 -- scripts/create-household-logins.mjs.
--- A couple's names go in guest-list order, which the database only keeps in
--- display_name (first-name slugs in list order: anna-tom). Guests it
--- doesn't name come after, alphabetically. Null when the household has no
--- guests or a guest is missing a first or last name.
+-- Everything is alphabetical, so the order guests were listed in never
+-- matters. Null when the household has no guests or a guest is missing a
+-- first or last name.
 create or replace function pg_temp.username_base(hh uuid) returns text
 language sql stable
 as $$
   with g as (
-    select pg_temp.slug(g.first_name) as f, pg_temp.slug(g.last_name) as s,
-           row_number() over (
-             order by array_position(string_to_array(h.display_name, '-'), pg_temp.slug(g.first_name)) nulls last,
-                      pg_temp.slug(g.first_name) collate "C", g.id) as pos
+    select pg_temp.slug(g.first_name) as f, pg_temp.slug(g.last_name) as s
     from public.guests g
-    join public.households h on h.id = g.household_id
     where g.household_id = hh
   )
   select case
     when count(*) = 0 or bool_or(f = '' or s = '') then null
     when count(*) = 1 then min(f || s)
-    when count(*) = 2 then string_agg(f, '' order by pos)
+    when count(*) = 2 then string_agg(f, '' order by f collate "C")
     else string_agg(left(f, 1), '' order by left(f, 1) collate "C") || (select string_agg(left(d.s, 1), '' order by d.s collate "C") from (select distinct s from g) d)
   end
   from g

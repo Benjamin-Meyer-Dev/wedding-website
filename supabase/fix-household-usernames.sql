@@ -1,7 +1,7 @@
 -- Renames existing household logins to the current username rule (the one in
 -- create-household-logins.sql):
 --   one guest       first name + surname                                 tomsmith
---   two guests      both first names, in guest-list order                annatom
+--   two guests      both first names, alphabetical                       annatom
 --   three or more   everyone's first initials, then each surname's       delg, delgl
 --                   initial (both alphabetical)
 --
@@ -36,18 +36,14 @@ create or replace function pg_temp.username_base(hh uuid) returns text
 language sql stable
 as $$
   with g as (
-    select pg_temp.slug(g.first_name) as f, pg_temp.slug(g.last_name) as s,
-           row_number() over (
-             order by array_position(string_to_array(h.display_name, '-'), pg_temp.slug(g.first_name)) nulls last,
-                      pg_temp.slug(g.first_name) collate "C", g.id) as pos
+    select pg_temp.slug(g.first_name) as f, pg_temp.slug(g.last_name) as s
     from public.guests g
-    join public.households h on h.id = g.household_id
     where g.household_id = hh
   )
   select case
     when count(*) = 0 or bool_or(f = '' or s = '') then null
     when count(*) = 1 then min(f || s)
-    when count(*) = 2 then string_agg(f, '' order by pos)
+    when count(*) = 2 then string_agg(f, '' order by f collate "C")
     else string_agg(left(f, 1), '' order by left(f, 1) collate "C") || (select string_agg(left(d.s, 1), '' order by d.s collate "C") from (select distinct s from g) d)
   end
   from g
