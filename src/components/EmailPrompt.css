@@ -6,10 +6,33 @@
   display: grid;
   place-items: center;
   padding: 20px;
+  /* a card taller than the screen scrolls rather than being cut off top and
+     bottom: the grid row grows past the overlay, so the card starts at the
+     top. Only a safety net: Settings, the tall one, scales itself to fit
+     (SettingsDialog.jsx) */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   /* a flat tint, no backdrop-filter: blurring the full screen (with the
      animated orbs behind it) re-rasterised every frame of the fade in/out */
   background: rgba(21, 50, 74, 0.44);
   animation: elp-fade var(--dur-base) var(--ease-out);
+}
+
+/* handoff: this popup opens as another is closing (the email offer making
+   way for Settings). Crossfading the two tints dipped the dim for ~100ms (they
+   start a frame apart, and two half-faded tints stack lighter than one), so
+   instead the incoming overlay takes over the tint at full strength and the
+   outgoing one drops its own, fading only its card. The new card waits for the
+   old one to clear first. The outgoing one may itself have come in by handoff
+   (first-visit Settings, then "Email me the link"), so any closing overlay
+   drops its tint. */
+.elp-overlay--handoff:not(.elp-overlay--out) { animation: none; }
+.elp-overlay--handoff:not(.elp-overlay--out) .elp-card {
+  animation-delay: var(--dur-fast);
+  animation-fill-mode: both;
+}
+body:has(.elp-overlay--handoff:not(.elp-overlay--out)) .elp-overlay--out {
+  background: transparent;
 }
 @keyframes elp-fade {
   from { opacity: 0; }
@@ -85,6 +108,19 @@
   text-align: center;
 }
 
+/* first visit only: where to find the popup again (Settings in the menu) */
+.elp-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+/* the gear in "Settings ⚙ in the menu" lines, sat on the text's baseline */
+.elp-inline-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.22em;
+  color: var(--accent);
+}
+
 .elp-field {
   display: flex;
   flex-direction: column;
@@ -153,6 +189,14 @@
   transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
               color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
+/* both buttons share the row equally, so "No thanks" matches the send button.
+   At half the row, "Email me the link" only fits on one line with the side
+   padding trimmed to 12px; nowrap keeps it from breaking even if a font runs wide */
+.elp-actions--even .elp-btn {
+  flex: 1 1 0;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
 .elp-btn svg { width: 14px; height: 14px; }
 .elp-btn:hover:not(:disabled) { background: var(--accent-deep); border-color: var(--accent-deep); }
 .elp-btn:disabled { opacity: 0.55; cursor: default; }
@@ -188,4 +232,6 @@
   .elp-body { padding: 24px 20px 20px; }
   .elp-actions { flex-direction: column-reverse; align-items: stretch; }
   .elp-btn { padding: 12px 20px; }
+  /* stacked, they're already full width; a 0 basis in a column would fight the height */
+  .elp-actions--even .elp-btn { flex: none; }
 }

@@ -1,14 +1,13 @@
 -- Creates a login for every household that doesn't have one yet — SQL-editor
--- version of scripts/create-household-logins.mjs, same username rule: every
--- guest's first initial plus surname, lowercased with accents/spaces/
--- punctuation stripped. Guests who share a surname share it once, their
--- initials in front in alphabetical order; different surnames follow one
--- another alphabetically:
---   Tom Smith                                 -> tsmith
---   Anna & Tom Smith (or Tom & Anna)          -> atsmith
---   Anna Smith & Tom Jones                    -> tjonesasmith
---   Diego, Elena, Luis, Maria & Sofia Garcia  -> delmsgarcia
--- A taken username gets a number (atsmith2), handed out in the order the
+-- version of scripts/create-household-logins.mjs, same username rule
+-- (pg_temp.username_base below), lowercased with accents/spaces/punctuation
+-- stripped:
+--   one guest       first name + surname               Tom Smith                -> tomsmith
+--   two guests      both first names, alphabetical     Tom Jones & Anna Smith   -> annatom
+--   three or more   everyone's first initials, then    Luis, Diego & Elena Garcia -> delg
+--                   each surname's initial (both       Luis & Diego Garcia,
+--                   alphabetical)                      Elena Lopez              -> delgl
+-- A taken username gets a number (tomsmith2), handed out in the order the
 -- households were created, as the script does.
 --
 -- Every new login gets the password set on the `pw` line below. Writing to
@@ -27,6 +26,30 @@ create or replace function pg_temp.slug(s text) returns text
 language sql immutable
 as $$ select regexp_replace(lower(normalize(coalesce(s, ''), NFD)), '[^a-z0-9]', '', 'g') $$;
 
+-- The username rule, minus the clash number. Keep this function word for word
+-- the same in every script that has it (fix-household-usernames.sql, the
+-- supabase/local/ scripts) and in step with usernameBase() in
+-- scripts/create-household-logins.mjs.
+-- Everything is alphabetical, so the order guests were listed in never
+-- matters. Null when the household has no guests or a guest is missing a
+-- first or last name.
+create or replace function pg_temp.username_base(hh uuid) returns text
+language sql stable
+as $$
+  with g as (
+    select pg_temp.slug(g.first_name) as f, pg_temp.slug(g.last_name) as s
+    from public.guests g
+    where g.household_id = hh
+  )
+  select case
+    when count(*) = 0 or bool_or(f = '' or s = '') then null
+    when count(*) = 1 then min(f || s)
+    when count(*) = 2 then string_agg(f, '' order by f collate "C")
+    else string_agg(left(f, 1), '' order by left(f, 1) collate "C") || (select string_agg(left(d.s, 1), '' order by d.s collate "C") from (select distinct s from g) d)
+  end
+  from g
+$$;
+
 do $$
 declare
   pw    text := 'test';
@@ -36,27 +59,12 @@ declare
   uid   uuid;
 begin
   for h in
-    select hh.id, hh.display_name,
-      -- each surname (alphabetical) led by its guests' initials (alphabetical)
-      (select string_agg(grp.initials || grp.surname, '' order by grp.surname collate "C")
-       from (
-         select n.surname, string_agg(n.initial, '' order by n.initial collate "C") as initials
-         from (
-           select pg_temp.slug(g.last_name) as surname,
-                  left(pg_temp.slug(g.first_name), 1) as initial
-           from public.guests g where g.household_id = hh.id
-         ) n
-         group by n.surname
-       ) grp) as base,
-      exists (select 1 from public.guests g
-              where g.household_id = hh.id
-                and (pg_temp.slug(g.last_name) = '' or pg_temp.slug(g.first_name) = '')) as missing,
-      exists (select 1 from public.guests g where g.household_id = hh.id) as has_guests
+    select hh.id, hh.display_name, pg_temp.username_base(hh.id) as base
     from public.households hh
     where hh.user_id is null
     order by hh.created_at
   loop
-    if not h.has_guests or h.missing or h.base is null then
+    if h.base is null then
       raise notice 'SKIPPED %: no guests, or a guest is missing a first or last name', h.display_name;
       continue;
     end if;

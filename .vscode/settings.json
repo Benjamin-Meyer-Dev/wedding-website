@@ -11,8 +11,7 @@
 
   // New files get LF to match .gitattributes (eol=lf); VS Code otherwise
   // defaults to CRLF on Windows.
-  "files.eol": "
-",
+  "files.eol": "\n",
 
   // The comment style here aligns continuation lines under the first word of
   // the comment, e.g.
@@ -21,5 +20,10 @@
   // That puts 475 lines at an odd column BY DESIGN, and no tab size makes them
   // "correct". A transparent error colour keeps indent-rainbow's guides while
   // dropping the false positives.
-  "indentRainbow.errorColor": "rgba(0, 0, 0, 0)"
+  "indentRainbow.errorColor": "rgba(0, 0, 0, 0)",
+
+  // Supabase Edge Functions run on Deno, not Node: hand just that folder to
+  // the Deno extension (denoland.vscode-deno) so `Deno.*` and URL imports
+  // resolve. Everything else stays on VS Code's built-in TypeScript checker.
+  "deno.enablePaths": ["./supabase/functions"]
 }

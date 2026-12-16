@@ -225,10 +225,12 @@
   padding: 14px 16px;
   outline: none;
   text-shadow: 0 0 0 transparent;
-  /* color / text-shadow stay at 110ms: they're the password show/hide blur,
-     timed against the 110ms swap in Login.jsx's togglePassword */
+  /* color / text-shadow are the password show/hide blur: half of --dur-base
+     out, half back in, so the whole blur lasts as long as the eye's flip.
+     Timed against the 150ms swap in Login.jsx's togglePassword. */
   transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
-              box-shadow var(--dur-fast) var(--ease-out), color 110ms ease, text-shadow 110ms ease;
+              box-shadow var(--dur-fast) var(--ease-out),
+              color calc(var(--dur-base) / 2) var(--ease-in-out), text-shadow calc(var(--dur-base) / 2) var(--ease-in-out);
   -webkit-appearance: none;
 }
 .field input.is-toggling {

@@ -8,9 +8,9 @@ import './Login.css'
 
 const USERNAME_DOMAIN = 'wedding.local'
 
-// Usernames are the guests' initials and surnames squashed together
-// ("atsmith", scripts/create-household-logins.mjs), so forgive however a
-// guest types them: "A.T. Smith", "at-smith" and "AT Smíth" all sign in. Keep
+// Usernames are guests' names or initials squashed together ("annatom",
+// "delg", scripts/create-household-logins.mjs), so forgive however a guest
+// types them: "Anna & Tom", "Ánna-Tom" and "D.E.L.G." all sign in. Keep
 // in sync with slug() in that script and in supabase/create-household-logins.sql.
 const normalizeUsername = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 64)
 
@@ -56,7 +56,10 @@ export default function Login() {
   const [username, setUsername] = useState(readSavedUsername)
   const [rememberUsername, setRememberUsername] = useState(readRememberChoice)
   const [password, setPassword] = useState('')
+  // the eye flips the moment it's clicked; the box only swaps dots/letters at
+  // the blur's midpoint (togglePassword below)
   const [showPassword, setShowPassword] = useState(false)
+  const [pwTextShown, setPwTextShown] = useState(false)
   const [pwAnimating, setPwAnimating] = useState(false)
   // Errors surface as a toast pill at the top of the screen (no inline text).
   // `id` keys the element so back-to-back failures replay the drop-in.
@@ -83,10 +86,16 @@ export default function Login() {
     if (!on) saveUsername('')
   }
 
+  // The eye starts its flip and the text starts blurring out on the same
+  // click; the box swaps dots/letters at the midpoint (the eye is edge-on
+  // then) and blurs back in. 300ms in all = --dur-base, the eye's flip in
+  // Login.css.
   const togglePassword = () => {
+    const next = !showPassword
+    setShowPassword(next)
     setPwAnimating(true)
-    setTimeout(() => setShowPassword(s => !s), 110)
-    setTimeout(() => setPwAnimating(false), 220)
+    setTimeout(() => setPwTextShown(next), 150)
+    setTimeout(() => setPwAnimating(false), 300)
   }
 
   const handleSubmit = async (e) => {
@@ -193,7 +202,7 @@ export default function Login() {
             <span className="field-lbl">Password</span>
             <div className="field-input-wrap">
               <input
-                type={showPassword ? 'text' : 'password'}
+                type={pwTextShown ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

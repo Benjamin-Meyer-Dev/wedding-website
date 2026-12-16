@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
     return json(400, { error: 'bad request' })
   }
   if (!EMAIL_RE.test(email)) return json(400, { error: 'invalid email' })
-  const greeting = name ? `Hi ${name}!` : 'Hi there!'
+  const greeting = name ? `Hello ${name}!` : 'Hello!'
   const greetingHtml = greeting.replaceAll('&', '&amp;')
 
   const client = new SMTPClient({
@@ -75,15 +75,17 @@ Deno.serve(async (req) => {
       from: `${FROM_NAME} <${GMAIL_USER}>`,
       to: email,
       subject: 'Wedding Website',
-      content: `${greeting}\n\nWe're so glad you'll be celebrating with us! Here's the link to our wedding website, where you can RSVP, browse the schedule, and find everything for the big day. Log in with the username and password from your invitation!\n\n${SITE_URL}\n\nWith love,\n${FROM_NAME}`,
+      content: `${greeting}\n\nWe're finally getting close to our wedding day (it only took 10 years)!\n\nYou can now access our wedding website using the link below. There, you'll be able to RSVP, select your meal, and find all the details you need for our big day.\n\n${SITE_URL}\n\nWe hope you can join us to celebrate on May 29, 2027!\n\nWith love,\nBiz & Ben`,
       html: `
         <div style="margin:0 auto;max-width:520px;padding:32px 24px;font-family:Georgia,'Times New Roman',serif;color:#15324a;">
           <h1 style="text-align:center;font-weight:400;font-size:28px;margin:0 0 18px;">${greetingHtml}</h1>
+          <p style="font-size:15px;line-height:1.6;margin:0 0 14px;text-align:center;">
+            We're finally getting close to our wedding day (it only took 10 years)!
+          </p>
           <p style="font-size:15px;line-height:1.6;margin:0 0 22px;text-align:center;">
-            We're so glad you'll be celebrating with us! Here's the link to our
-            wedding website, where you can RSVP, browse the schedule, and find
-            everything for the big day. Log in with the username and password
-            from your invitation!
+            You can now access our wedding website using the link below. There,
+            you'll be able to RSVP, select your meal, and find all the details
+            you need for our big day.
           </p>
           <p style="text-align:center;margin:0 0 26px;">
             <a href="${SITE_URL}"
@@ -97,8 +99,11 @@ Deno.serve(async (req) => {
           <p style="font-size:12px;line-height:1.6;color:#6e7f8d;text-align:center;margin:0 0 26px;">
             Or copy this address: <a href="${SITE_URL}" style="color:#3a6f95;">${SITE_URL}</a>
           </p>
+          <p style="font-size:15px;line-height:1.6;margin:0 0 26px;text-align:center;">
+            We hope you can join us to celebrate on May 29, 2027!
+          </p>
           <p style="text-align:center;font-size:14px;font-style:italic;margin:0 0 6px;">With love,</p>
-          <p style="text-align:center;font-size:13px;letter-spacing:0.3em;text-transform:uppercase;color:#3a6f95;margin:0;">${FROM_NAME}</p>
+          <p style="text-align:center;font-size:13px;letter-spacing:0.3em;text-transform:uppercase;color:#3a6f95;margin:0;">Biz &amp; Ben</p>
         </div>
       `,
     })

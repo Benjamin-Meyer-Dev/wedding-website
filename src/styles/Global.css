@@ -160,6 +160,11 @@ button { font-family: inherit; cursor: pointer; }
 input, textarea, [contenteditable] {
   user-select: text;
   -webkit-user-select: text;
+  /* Inter's contextual alternates draw "@" at cap height when nothing (or a
+     capital or digit) follows it, then drop it to x-height once a lowercase letter
+     is typed. In a field you type into, that looks like the "@" jumping, so
+     turn them off here. */
+  font-variant-ligatures: no-contextual;
 }
 
 ::selection { background: var(--accent); color: var(--powder-mist); }

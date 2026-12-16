@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Mail, X } from 'lucide-react'
+import { Mail, Settings as IconSettings, X } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 import { joinNames, useHousehold } from '../lib/HouseholdContext.jsx'
 import './EmailPrompt.css'
@@ -9,18 +9,27 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/
 // One-time post-login popup: offers to email the guest a link to this site.
 // "Asked" is tracked per household via households.email_prompted_at
 // (migration 0008) — written when they send OR decline, so the popup never
-// returns. There is deliberately no dismiss-without-answering: the two
-// buttons are the only exits, so every household is asked exactly once.
+// opens by itself again. There is deliberately no dismiss-without-answering:
+// the two buttons are the only exits, so every household is asked exactly once.
+// That first time it also says where to find it again: Settings.
 // `ready`: App's intro has finished and the first scene has built in. A
 // returning guest's reload mounts this beneath the loading screen, and opening
 // straight away dropped the card on top of the half-faded monogram while the
 // homepage was still building in.
-export default function EmailLinkPrompt({ ready = true }) {
+// `onDone`: told 'skipped' when this household was already asked, or
+// 'answered' as the popup starts to close, so the next first-visit popup can
+// follow on (FirstVisitPrompts.jsx).
+// `fromSettings`: opened from Settings' "Email me the link" instead. It opens
+// straight away, taking over from the Settings card as that one closes
+// (handoff, EmailPrompt.css), and fills in the address last sent to. Its
+// Cancel calls `onCancel` as it starts to fade, so Settings can come back in.
+// `onClose` is called once it has faded out, with 'sent' or 'cancelled'.
+export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = false, onCancel, onClose }) {
   const { householdId, guests } = useHousehold()
   const names = joinNames(guests)
   // the household hasn't been asked yet; opens once `ready`
   const [due, setDue] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(fromSettings)
   const [closing, setClosing] = useState(false)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,9 +56,10 @@ export default function EmailLinkPrompt({ ready = true }) {
   }, [open])
 
   // play the fade-out, then unmount once it has finished
-  const close = () => {
+  const close = (outcome) => {
     setClosing(true)
-    timersRef.current.push(setTimeout(() => setOpen(false), 320))
+    onDone?.('answered')
+    timersRef.current.push(setTimeout(() => { setOpen(false); onClose?.(outcome) }, 320))
   }
 
   useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
@@ -59,15 +69,21 @@ export default function EmailLinkPrompt({ ready = true }) {
     let cancelled = false
     supabase
       .from('households')
-      .select('email_prompted_at')
+      .select('email, email_prompted_at')
       .eq('id', householdId)
       .maybeSingle()
       .then(({ data, error: qError }) => {
-        if (cancelled || qError || !data || data.email_prompted_at) return
-        setDue(true)
+        if (cancelled) return
+        if (fromSettings) {
+          // never over something the guest has started typing
+          if (data?.email) setEmail((typed) => typed || data.email)
+          return
+        }
+        if (qError || !data || data.email_prompted_at) onDone?.('skipped')
+        else setDue(true)
       })
     return () => { cancelled = true }
-  }, [householdId])
+  }, [householdId, onDone, fromSettings])
 
   // After a sign-in the intro is long over, so this opens immediately: the
   // popup (z 60) mounts UNDER the sign-in curtain (z 70) and is already in
@@ -85,8 +101,11 @@ export default function EmailLinkPrompt({ ready = true }) {
 
   const decline = async () => {
     inputRef.current?.blur()
-    close()
-    await stampPrompted({})
+    close('cancelled')
+    // from Settings it's only a Cancel, back to Settings: the household was
+    // asked long ago
+    if (fromSettings) onCancel?.()
+    else await stampPrompted({})
   }
 
   const send = async () => {
@@ -113,13 +132,18 @@ export default function EmailLinkPrompt({ ready = true }) {
     inputRef.current?.blur()
     setSent(true)
     // let the "Sent!" note land, then fade the whole popup away
-    timersRef.current.push(setTimeout(close, 2000))
+    timersRef.current.push(setTimeout(() => close('sent'), 2000))
   }
 
   if (!open || !householdId) return null
 
   return (
-    <div className={`elp-overlay${closing ? ' elp-overlay--out' : ''}`} role="dialog" aria-modal="true" aria-label="Email me the website link">
+    <div
+      className={`elp-overlay${fromSettings ? ' elp-overlay--handoff' : ''}${closing ? ' elp-overlay--out' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Email me the website link"
+    >
       <div className={`elp-card${sent ? ' elp-card--sent' : ''}`} ref={cardRef}>
         <div className="elp-body" ref={bodyRef}>
           {sent ? (
@@ -158,14 +182,20 @@ export default function EmailLinkPrompt({ ready = true }) {
                     : 'Failed to send, please try again.'}
                 </p>
               )}
-              <div className="elp-actions">
+              <div className="elp-actions elp-actions--even">
                 <button type="button" className="elp-btn elp-btn--ghost" onClick={decline} disabled={busy}>
-                  <X /> No thanks
+                  <X /> {fromSettings ? 'Cancel' : 'No thanks'}
                 </button>
                 <button type="button" className="elp-btn" onClick={send} disabled={busy}>
                   <Mail /> {busy ? 'Sending…' : 'Email me the link'}
                 </button>
               </div>
+              {!fromSettings && (
+                <p className="elp-text elp-note">
+                  You can also do this later, from
+                  Settings <IconSettings className="elp-inline-icon" aria-hidden="true" /> in the menu.
+                </p>
+              )}
             </>
           )}
         </div>

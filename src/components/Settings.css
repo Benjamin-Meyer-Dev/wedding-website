@@ -1,4 +1,13 @@
 /* Settings popup — builds on the .elp-* popup styles in EmailPrompt.css. */
+
+/* The card never scrolls, at any window size: short screens tighten the
+   spacing (the max-height steps at the bottom), and if it's still too tall,
+   SettingsDialog.jsx scales it to fit. The scale and its margins glide with
+   the height, so the swap to the "Password updated!" note stays smooth */
+.stg-card {
+  transition: height var(--dur-slow) var(--ease-out), width var(--dur-slow) var(--ease-out),
+              scale var(--dur-slow) var(--ease-out), margin var(--dur-slow) var(--ease-out);
+}
 .stg-close {
   position: absolute;
   top: 14px;
@@ -47,6 +56,19 @@
   text-align: center;
 }
 
+/* "Website link" and its button on one row, straight under the username. If
+   a very narrow phone can't fit both, the button drops under the heading */
+.stg-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding-top: 4px;
+}
+.stg-link .stg-form-head { padding-top: 0; }
+
+/* the "Change password" section, under a rule */
 .stg-form {
   display: flex;
   flex-direction: column;
@@ -76,10 +98,11 @@
   padding-right: 48px; /* clear of the eye */
   text-shadow: 0 0 0 transparent;
   /* EmailPrompt.css's transition plus the show/hide blur: color / text-shadow
-     stay at 110ms, timed against the 110ms swap in SettingsDialog.jsx's
-     toggleShown (as on the sign-in page, Login.css) */
+     take half of --dur-base each way, so the blur lasts as long as the eye's
+     flip. Timed against the 150ms swap in SettingsDialog.jsx's toggleShown
+     (as on the sign-in page, Login.css) */
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
-              color 110ms ease, text-shadow 110ms ease;
+              color calc(var(--dur-base) / 2) var(--ease-in-out), text-shadow calc(var(--dur-base) / 2) var(--ease-in-out);
 }
 .elp-field .stg-pw input.is-toggling {
   color: transparent;
@@ -134,3 +157,33 @@
 
 /* the shared popup centres its field labels; left-align them in this form */
 .stg-form .elp-field span { text-align: left; }
+
+/* Short windows (a laptop with its browser bars, a phone in portrait): tighter
+   spacing, same text sizes, so it fits without being scaled down. Block
+   padding only, so the phone's narrower side padding (EmailPrompt.css) stays */
+@media (max-height: 780px) {
+  .stg-card .elp-body { padding-top: 22px; padding-bottom: 20px; gap: 10px; }
+  .stg-card .elp-title { font-size: 24px; }
+  .stg-username { padding: 8px 16px; gap: 3px; }
+  .stg-link { padding-top: 0; }
+  .stg-form { gap: 10px; }
+  .stg-form .stg-form-head { padding-top: 6px; }
+  .stg-card .elp-field { gap: 6px; }
+  .stg-card .elp-field input { padding-top: 10px; padding-bottom: 10px; }
+  .stg-card .elp-actions { margin-top: 2px; }
+}
+/* very short: tighter again, before the scale-to-fit has to step in */
+@media (max-height: 620px) {
+  .elp-overlay.stg-overlay { padding-top: 10px; padding-bottom: 10px; }
+  .stg-card .elp-body { padding-top: 16px; padding-bottom: 16px; gap: 8px; }
+  .stg-card .elp-title { font-size: 22px; }
+  .stg-card .elp-text { font-size: 12.5px; line-height: 1.45; }
+  .stg-username { padding: 6px 14px; gap: 2px; }
+  .stg-form { gap: 8px; padding-top: 4px; }
+  .stg-form-head { font-size: 17px; }
+  .stg-form .stg-form-head { padding-top: 4px; }
+  .stg-card .elp-field { gap: 4px; }
+  .stg-card .elp-field input { padding-top: 8px; padding-bottom: 8px; }
+  .stg-card .elp-btn { padding-top: 9px; padding-bottom: 9px; }
+  .stg-card .elp-actions { margin-top: 0; gap: 8px; }
+}
