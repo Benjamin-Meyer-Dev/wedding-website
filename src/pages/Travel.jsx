@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Clock as IconClock, MapPin as IconPin, Car as IconCar, Navigation as IconNav,
-  ExternalLink as IconExt, ArrowRight as IconArrow, Globe as IconWeb,
+  ExternalLink as IconExt, ArrowRight as IconArrow,
 } from 'lucide-react'
 import './Travel.css'
 import { isLiteMotion } from '../lib/Motion.js'
@@ -30,27 +30,27 @@ const VENUES = [
 const DRIVE = '~20 min'
 
 // ---- Guest hotel block ----
-// TODO(couple): fill these in from the hotel's booking confirmation. Every field
-// below is optional — anything left as `null` simply doesn't render, so the
-// section stays presentable until the details arrive. Nothing here is guessed:
-// the street address, group link, rate and cut-off date are deliberately blank
-// rather than approximated, since a wrong address on a wedding site is worse
-// than none.
+// Filled in from the hotel's booking confirmation. Every field below is
+// optional — anything left as `null` simply doesn't render. Nothing here is
+// guessed: the rate is still blank rather than approximated, since a wrong
+// detail on a wedding site is worse than none.
+// TODO(couple): add the block rate once it's confirmed.
 const HOTEL = {
   phase: 'hotel',
   label: 'Hotel Block',
   name: 'Delta Hotels Waterloo',
-  short: 'Delta Hotel',
+  short: 'Delta Hotels',
   city: 'Waterloo, ON',
   // Same shape as the two venue addresses above, so all three read alike.
   address: '110 Erb Street W, Waterloo, ON N2L 0C6',
-  // The hotel's own page on Marriott (property code YKFDW), which lists this
-  // same address.
-  website: 'https://www.marriott.com/en-us/hotels/ykfdw-delta-hotels-waterloo/overview/',
-  bookingUrl: null,           // group-booking link for the block
+  // Marriott's reservation link for our group block: rooms booked through it
+  // count toward the block and get its rate. Replaces the link to the hotel's
+  // general Marriott page, which booked at the public rate.
+  bookingUrl: 'https://www.marriott.com/event-reservations/reservation-link.mi?id=1797339445580&key=GRP&app=resvlink',
   rate: null,                 // e.g. '$189 / night'
-  cutoff: null,               // e.g. 'Book by 28 April 2027'
-  note: 'We have reserved a block of rooms for our guests.',
+  // The last day to book through the block link (confirmed: Tuesday the 13th).
+  cutoff: 'Book in the block by Tuesday, April 13, 2027',
+  note: null,                 // a line of text under the hotel's name
 }
 
 // Every stop, and every ordered pair between them — 3 places -> 6 journeys.
@@ -116,7 +116,6 @@ function MapPanel({ venue: v, delay }) {
           onLoad={() => setLoaded(true)}
         />
       )}
-      <span className="tv-map-sheen" />
     </div>
   )
 }
@@ -157,9 +156,9 @@ function Stay() {
           <p className="tv-addr"><IconPin /><span>{HOTEL.address ?? HOTEL.city}</span></p>
           <div className="tv-actions">
             {/* Get Directions leads and is the filled pill, identical to the two
-                venue cards — same class, same order, same icon. Booking and
-                the hotel's own site sit beside it as the outline variant so
-                the three cards' primary action reads the same at a glance. */}
+                venue cards — same class, same order, same icon. Booking sits
+                beside it as the outline variant so the three cards' primary
+                action reads the same at a glance. */}
             <a className="tv-action tv-action--primary" href={dirUrl(HOTEL)} target="_blank" rel="noopener noreferrer">
               <IconNav /> Get Directions
             </a>
@@ -170,12 +169,7 @@ function Stay() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <IconExt /> Book a Room
-              </a>
-            )}
-            {HOTEL.website && (
-              <a className="tv-action" href={HOTEL.website} target="_blank" rel="noopener noreferrer">
-                <IconWeb /> Hotel Website
+                <IconExt /> Book in Our Hotel Block
               </a>
             )}
           </div>

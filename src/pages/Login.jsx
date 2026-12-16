@@ -34,10 +34,27 @@ const saveUsername = (u) => {
   } catch {}
 }
 
+// The box's own state, so a guest who unticks it finds it unticked next time
+// (it used to reset to ticked on every visit). Ticked unless turned off here.
+const REMEMBER_KEY = 'eb:remember'
+const readRememberChoice = () => {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+const saveRememberChoice = (on) => {
+  try {
+    if (on) localStorage.removeItem(REMEMBER_KEY)
+    else localStorage.setItem(REMEMBER_KEY, 'off')
+  } catch {}
+}
+
 export default function Login() {
   const usernameId = useId()
   const [username, setUsername] = useState(readSavedUsername)
-  const [rememberUsername, setRememberUsername] = useState(true)
+  const [rememberUsername, setRememberUsername] = useState(readRememberChoice)
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [pwAnimating, setPwAnimating] = useState(false)
@@ -56,6 +73,15 @@ export default function Login() {
       : setTimeout(() => setAlert((a) => (a && a.id === alert.id ? { ...a, leaving: true } : a)), 3900)
     return () => clearTimeout(t)
   }, [alert])
+
+  // Unticking forgets the saved username at once, not at the next sign-in, so
+  // walking away from the login screen leaves no trace of it. Ticking saves
+  // nothing yet: a username is only saved by a sign-in that worked.
+  const toggleRemember = (on) => {
+    setRememberUsername(on)
+    saveRememberChoice(on)
+    if (!on) saveUsername('')
+  }
 
   const togglePassword = () => {
     setPwAnimating(true)
@@ -85,7 +111,7 @@ export default function Login() {
       return
     }
     // only after a sign-in that worked, so a typo is never remembered; with
-    // the box unticked, forget any username saved before
+    // the box unticked, forget any username saved before (e.g. by another tab)
     saveUsername(rememberUsername ? cleanUsername : '')
   }
 
@@ -145,7 +171,7 @@ export default function Login() {
                   type="checkbox"
                   className="login-remember-input"
                   checked={rememberUsername}
-                  onChange={(e) => setRememberUsername(e.target.checked)}
+                  onChange={(e) => toggleRemember(e.target.checked)}
                 />
                 <span className="login-remember-box" aria-hidden="true"><Check /></span>
               </label>

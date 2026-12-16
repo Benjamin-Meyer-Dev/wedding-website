@@ -50,6 +50,7 @@ const PHOTO_SIZES = {
   'Disney': [1200, 1600],
   'Proposal': [1200, 1599],
   'Stag & Doe': [1200, 1600],
+  'Wedding': [1068, 1600],
 }
 
 // One entry per year, 2016 through 2027. Each milestone shows its date and its
@@ -68,7 +69,8 @@ const STORY = [
   { date: '2024', title: 'Disney', text: 'A little bit of magic.', photo: photo('Disney') },
   { date: '2025', title: 'Proposal', text: 'The easiest yes.', photo: photo('Proposal') },
   { date: '2026', title: 'Stag & Doe', text: 'One last party before the big day.', photo: photo('Stag & Doe') },
-  // A Wedding.jpg dropped into src/assets shows up here on its own.
+  // An engagement photo stands in until there's one from the day: replace
+  // Wedding.jpeg (and Wedding-sm.jpeg, and its size above) to swap it.
   { date: '2027', title: 'Wedding', text: 'The beginning of forever.', photo: photo('Wedding') },
 ]
 
@@ -91,16 +93,20 @@ const GALLERY = GALLERY_FILES.map(([, url]) => url)
 const GALLERY_DIMS = import.meta.glob('../assets/gallery/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default', query: '?size' })
 const GALLERY_SIZES = GALLERY_FILES.map(([path]) => GALLERY_DIMS[path] ?? null)
 
-// Until the folder has anything in it, stand in a full wall of themed tiles, so
-// the section reads as the collage it will be rather than a sparse handful. The
+// The collage always holds at least GALLERY_COUNT prints. The photos in the
+// folder come first, and themed camera tiles stand in for the rest, so the
+// section reads as the full wall it will be rather than a sparse handful. The
 // stand-ins take the mix of shapes real photos come in - portraits, squares,
 // wide landscapes - so the composition previews the real thing instead of a
-// grid of identical boxes. The moment a photo lands in the folder the whole
-// fallback drops out.
-const PLACEHOLDER_COUNT = 40
+// grid of identical boxes. Each photo dropped into the folder takes a tile's
+// place; past GALLERY_COUNT photos there are no tiles at all.
+const GALLERY_COUNT = 50
 const PLACEHOLDER_RATIOS = [0.75, 1.33, 1, 0.67, 1.5, 0.56, 0.8, 1.78]
-const GALLERY_CELLS = GALLERY.length ? GALLERY : Array.from({ length: PLACEHOLDER_COUNT }, () => '')
-const GALLERY_CELL_SIZES = GALLERY.length ? GALLERY_SIZES : GALLERY_CELLS.map(() => null)
+const BLANKS = Math.max(0, GALLERY_COUNT - GALLERY.length)
+// Tiles only ever go after the photos, so a photo's index is the same here as
+// in the lightbox, which is given the photos alone (see Favourites).
+const GALLERY_CELLS = [...GALLERY, ...Array(BLANKS).fill('')]
+const GALLERY_CELL_SIZES = [...GALLERY_SIZES, ...Array(BLANKS).fill(null)]
 
 /* ================================================================
    Favourites: a stack of prints that spills across the table
@@ -468,8 +474,17 @@ function shuffledQueue(count) {
 // stack, how big a share of the table it gets, and how far it ends up tilted.
 // Sizes, landing spots and turns are settled in `measure`, which is the only
 // place that knows how big the table is and what shape each photo is.
-function compose(count, queue) {
-  const weights = weigh(count).map((w, i) => (queue[i] === 0 ? TOP_WEIGHT : w))
+//
+// A stand-in tile among real photos is never a feature print: the big prints
+// are there to show photos off, and a big empty tile reads as a hole in the
+// pile. (A wall of nothing but tiles keeps them, as a preview of the real one.)
+function compose(photos, queue) {
+  const count = photos.length
+  const anyPhoto = photos.some(Boolean)
+  const weights = weigh(count).map((w, i) => {
+    if (queue[i] === 0) return TOP_WEIGHT
+    return anyPhoto && !photos[i] && isFeature(w) ? 1 : w
+  })
   return Array.from({ length: count }, (_, i) => {
     const r = seeded(i * 48271 + 101)
     return {
@@ -502,6 +517,9 @@ function Favourites({ photos, sizes }) {
   // `at` is what paint last wrote, so an unchanged frame is skipped.
   const title = useRef({ drop: 0, span: 1, at: null })
   const [open, setOpen] = useState(-1)
+  // The photos without the stand-in tiles, which all come after them: what
+  // the lightbox shows and steps through.
+  const shown = useMemo(() => photos.filter(Boolean), [photos])
 
   // The shuffled order the stack deals itself out in on a table that fits the
   // screen, and the order the first screenful goes in on a tall one.
@@ -572,7 +590,7 @@ function Favourites({ photos, sizes }) {
 
     // The seeded half of the composition. Fixed for the life of the section;
     // `measure` fills in each print's size and landing spot on top of it.
-    places.current = compose(photos.length, queue)
+    places.current = compose(photos, queue)
 
     let frame = 0
     let pending = 0
@@ -890,11 +908,11 @@ function Favourites({ photos, sizes }) {
       }
       ro.disconnect()
     }
-  }, [photos.length, sizes, queue, paint])
+  }, [photos, sizes, queue, paint])
 
   const step = useCallback((d) => {
-    setOpen((i) => (i < 0 ? i : (i + d + photos.length) % photos.length))
-  }, [photos.length])
+    setOpen((i) => (i < 0 ? i : (i + d + shown.length) % shown.length))
+  }, [shown.length])
   const close = useCallback(() => setOpen(-1), [])
   // The lightbox lifts its photo off this print, and puts it back there.
   const printFor = useCallback((i) => slots.current[i]?.firstElementChild ?? null, [])
@@ -913,37 +931,41 @@ function Favourites({ photos, sizes }) {
                 /* --z, how high it lies in the stack, is set by `measure`:
                    on a tall table it depends on where the print lands. */
               >
-                <button
-                  type="button"
-                  className="story-fav-print"
-                  onClick={() => setOpen(i)}
-                  aria-label={`Open photo ${i + 1} of ${photos.length}`}
-                >
-                  {src
-                    /* width/height only set the box's proportions before the
-                       file arrives - CSS sizes it - so the stack is a pile of
-                       prints from the first frame, not a pile of empty mounts.
-                       decoding="sync": a print is redrawn while it moves - Safari
-                       redraws a layer at every new scale as the stack zooms out,
-                       and a phone short on memory drops decoded photos and has
-                       to decode them again. With the default (auto), a browser
-                       may decode a big photo in the background when it redraws
-                       it mid-scroll and paint that frame without it, so prints
-                       flickered blank as they zoomed out. Sync keeps the photo
-                       in the same frame as its print. */
-                    ? <img src={src} width={sizes[i]?.[0]} height={sizes[i]?.[1]} alt="" loading="lazy" decoding="sync" draggable={false} onError={retryImage} />
-                    : (
-                      /* The stand-in sits INSIDE the mount rather than replacing
-                         it, so an empty wall previews the real one - white
-                         border and all - instead of a flat card. */
-                      <span
-                        className={`story-fav-blank tone-${i % 3}`}
-                        style={{ '--fav-ratio': PLACEHOLDER_RATIOS[i % PLACEHOLDER_RATIOS.length] }}
-                      >
-                        <Camera aria-hidden="true" />
-                      </span>
-                    )}
-                </button>
+                {src ? (
+                  <button
+                    type="button"
+                    className="story-fav-print"
+                    onClick={() => setOpen(i)}
+                    aria-label={`Open photo ${i + 1} of ${shown.length}`}
+                  >
+                    {/* width/height only set the box's proportions before the
+                        file arrives - CSS sizes it - so the stack is a pile of
+                        prints from the first frame, not a pile of empty mounts.
+                        decoding="sync": a print is redrawn while it moves - Safari
+                        redraws a layer at every new scale as the stack zooms out,
+                        and a phone short on memory drops decoded photos and has
+                        to decode them again. With the default (auto), a browser
+                        may decode a big photo in the background when it redraws
+                        it mid-scroll and paint that frame without it, so prints
+                        flickered blank as they zoomed out. Sync keeps the photo
+                        in the same frame as its print. */}
+                    <img src={src} width={sizes[i]?.[0]} height={sizes[i]?.[1]} alt="" loading="lazy" decoding="sync" draggable={false} onError={retryImage} />
+                  </button>
+                ) : (
+                  /* A stand-in has nothing to open, so it's a plain print, not
+                     a button: no zoom cursor, no tab stop, nothing announced.
+                     The tile sits INSIDE the mount rather than replacing it,
+                     so it matches the photos around it - white border and all -
+                     instead of a flat card. */
+                  <span className="story-fav-print story-fav-print--blank" aria-hidden="true">
+                    <span
+                      className={`story-fav-blank tone-${i % 3}`}
+                      style={{ '--fav-ratio': PLACEHOLDER_RATIOS[i % PLACEHOLDER_RATIOS.length] }}
+                    >
+                      <Camera />
+                    </span>
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -953,9 +975,9 @@ function Favourites({ photos, sizes }) {
           </span>
         </div>
       </div>
-      {open >= 0 && photos[open] && (
+      {open >= 0 && open < shown.length && (
         <Lightbox
-          photos={photos}
+          photos={shown}
           index={open}
           onClose={close}
           onStep={step}

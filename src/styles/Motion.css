@@ -44,7 +44,6 @@ html[data-motion='lite'] .tv-map-ph svg,
 html[data-motion='lite'] .story-fav-cue svg {
   animation: none;
 }
-html[data-motion='lite'] .tv-map-sheen { display: none; }
 html[data-motion='lite'] .rsvp-toggle--none::after {
   animation: none;
   opacity: .55;

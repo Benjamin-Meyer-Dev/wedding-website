@@ -311,6 +311,9 @@
   box-shadow: 0 30px 50px -18px rgba(21, 50, 74, 0.55);
 }
 .story-fav-print:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* A stand-in tile: nothing to open, so no zoom cursor (it still lifts on
+   hover like the rest of the table). */
+.story-fav-print--blank { cursor: default; }
 .story-fav-print img { display: block; width: 100%; height: auto; border-radius: 4px; }
 
 /* The print whose photo is up in the lightbox (Lightbox.jsx sets data-lifted).

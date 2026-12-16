@@ -6,18 +6,18 @@ import './Faq.css'
 // (parking, today), or Faq.css's per-tier floor if that's taller. So a longer
 // answer here grows the WHOLE deck rather than clipping - keep them short.
 const FAQS = [
-  { icon: 'time', q: 'When should I arrive?', a: 'Be seated by 1:30 PM. The ceremony begins at 2:00 PM sharp.' },
+  { icon: 'time', q: 'When should I arrive?', a: 'Church doors open at 1:30 PM. The ceremony will begin at 2:00 PM sharp, so please be seated before then.' },
   { icon: 'wear', q: 'What is the dress code?', a: 'We’d love for you to dress in church-friendly cocktail attire. Our wonderful wedding party will be dressed in blue on our special day!' },
-  { icon: 'parking', q: 'Is there parking, or should we arrange a ride/shuttle?', a: 'There is parking at both the church and Rebel Creek. Feel free to leave your car at Rebel Creek overnight and hop on our shuttle to the Delta Hotels Waterloo. See the Travel page for details.' },
+  { icon: 'parking', q: 'Is there parking, or should we arrange a ride?', a: 'Both the church and Rebel Creek have parking. Please make your own way to the reception, and don\'t leave your car at the church overnight. Your car can stay at Rebel Creek overnight while our shuttle takes you to the Delta Hotels Waterloo. See the Travel page for details.' },
   // TODO(couple): the shuttle's departure time and pickup spot are deliberately
   // left out rather than guessed — same rule as the blank hotel fields in
   // Travel.jsx. Add them here (and to the Travel page, which has no shuttle
   // section yet even though two answers point guests at it) once they're set.
-  { icon: 'shuttle', q: 'How do we get back to the hotel?', a: 'Our shuttle runs from Rebel Creek to the Delta Hotels Waterloo at the end of the night. Leave your car at the club overnight and pick it up in the morning.' },
-  { icon: 'hotel', q: 'Is there a hotel block?', a: 'Yes! We have a hotel block at the Delta Hotels Waterloo. See the Travel page for the link and booking info.' },
+  { icon: 'shuttle', q: 'How do we get back to the hotel?', a: 'Our shuttle will run from Rebel Creek to the Delta Hotels Waterloo at the end of the night, leaving approximately every half hour. There\'s no need to rush off the dance floor. Just hop on whichever shuttle suits you when you\'re ready to call it a night.' },
+  { icon: 'hotel', q: 'Is there a hotel block?', a: 'Yes! We have a hotel block at the Delta Hotels Waterloo. See the Travel page for the link.' },
   { icon: 'kids', q: 'Are kids invited?', a: 'As much as we love your little ones, we’ve decided to keep our wedding an adults-only celebration. Thanks for understanding!' },
   { icon: 'plusOne', q: 'Can I bring a plus-one?', a: 'To help us keep things intimate, we’re only able to accommodate the guests named on your invitation. Thank you for understanding!' },
-  { icon: 'bar', q: 'Will there be an open bar?', a: 'Yes! Cocktails, wine, and a full bar until last call at 11:30 PM.' },
+  { icon: 'bar', q: 'Will there be an open bar?', a: 'Yes! Cocktails, wine, and a full bar until last call at 12:30 AM.' },
 ]
 
 // One Lucide line icon per question topic.
