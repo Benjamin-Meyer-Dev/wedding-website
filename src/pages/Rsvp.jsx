@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check as IconCheck, X as IconX, ChevronLeft, ChevronRight, Leaf, Utensils, ZoomIn } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 import { useHousehold } from '../lib/HouseholdContext.jsx'
+import { RSVP_LOCK, useDeadlinePassed } from '../lib/Deadlines.js'
 import Lightbox from '../components/Lightbox.jsx'
 import './Rsvp.css'
 import beefImg from '../assets/Beef.jpg'
@@ -79,6 +80,10 @@ function emptyDraft() {
 const SAVE_DELAY_MS = 600 // autosave this long after the last change
 const RETRY_MS = 5000     // and again this often while a save keeps failing
 
+// The hint the database's deadline trigger puts on a late save
+// (supabase/migrations/0013_rsvp_deadline.sql).
+const CLOSED_HINT = 'rsvps_closed'
+
 function sameAnswer(a, b) {
   return a.attending === b.attending
     && a.meal_choice === b.meal_choice
@@ -115,11 +120,16 @@ export default function Rsvp() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [savedAt, setSavedAt] = useState(null)
+  // From RSVP_LOCK on, every card is read-only: the answers still show, but
+  // nothing can be changed. The database says so too if this device's clock
+  // is behind, and its word counts (see save()).
+  const [serverClosed, setServerClosed] = useState(false)
+  const locked = useDeadlinePassed(RSVP_LOCK) || serverClosed
   // For save(), which runs outside renders (see below): `saved` as it stands
   // mid-save, the latest drafts, and the save's own bookkeeping.
   const savedRef = useRef({})
   const live = useRef(null)
-  live.current = { drafts, householdId }
+  live.current = { drafts, householdId, locked }
   const saveState = useRef({ running: false, again: false, retry: 0, mounted: true })
   const [active, setActive] = useState(0)        // which guest the carousel is showing
   const [extrasAnimating, setExtrasAnimating] = useState(false)
@@ -195,7 +205,14 @@ export default function Rsvp() {
 
   const isDirty = useMemo(() => changedGuests(drafts, saved).length > 0, [drafts, saved])
 
+  // Once locked, the cards show what was saved. An edit still waiting on its
+  // autosave at the deadline would otherwise stay on screen, looking kept.
+  useEffect(() => {
+    if (locked) setDrafts(savedRef.current)
+  }, [locked])
+
   const setField = (guestId, field, value) => {
+    if (locked) return
     setDrafts((d) => {
       const next = { ...(d[guestId] ?? emptyDraft()), [field]: value }
       if (field === 'attending' && value !== 'yes') {
@@ -222,7 +239,10 @@ export default function Rsvp() {
     }
   }
 
+  // An answer can be switched but never taken back: tapping the side already
+  // chosen does nothing (it used to clear it, leaving the guest unanswered).
   const setAttendance = (guestId, current, value) => {
+    if (locked || value === current) return
     // The extras panel already animates the card's height. Let the viewport
     // follow those ResizeObserver updates directly so a second height easing
     // does not trail behind every frame of the open/close transition.
@@ -255,7 +275,10 @@ export default function Rsvp() {
     let sent = false
     do {
       s.again = false
-      const { drafts: now, householdId: hid } = live.current
+      const { drafts: now, householdId: hid, locked: closed } = live.current
+      // Past the deadline there's nothing to send (the clock is checked here
+      // as well, for the moments before the lock's own timer catches up).
+      if (closed || Date.now() >= RSVP_LOCK.getTime()) break
       const ids = changedGuests(now, savedRef.current)
       if (!hid || ids.length === 0) break
       setSaving(true)
@@ -268,6 +291,12 @@ export default function Rsvp() {
     } while (s.again)
     s.running = false
     setSaving(false)
+    // The database turning a save away for the deadline isn't a failure to
+    // retry: this device's clock is behind, so lock the page as it would have.
+    if (error?.hint === CLOSED_HINT) {
+      error = null
+      setServerClosed(true)
+    }
     setSaveError(error)
     // The browser's own log line is only "400"; this one carries the reason.
     if (error) console.error('RSVP save failed:', error.code, error.message, error.details ?? '')
@@ -374,7 +403,19 @@ export default function Rsvp() {
       <div className="rsvp-inner">
         <header className="page-head rsvp-head">
           <h1 className="page-title rev" style={{ '--rd': '70ms' }}>Will You Join Us?</h1>
-          <p className="page-sub rev" style={{ '--rd': '110ms' }}>Kindly respond by April 1, 2027.</p>
+          <p className="page-sub rev" style={{ '--rd': '110ms' }}>
+            {locked ? (
+              <>
+                Our RSVPs are now closed. If anything has changed, please reach
+                out to Elizabeth or Benjamin.
+              </>
+            ) : (
+              <>
+                Kindly respond by April 1, 2027. If we haven't heard from you by
+                then, we'll understand that you can't make it, and you'll be dearly missed.
+              </>
+            )}
+          </p>
         </header>
 
         <div className="rsvp-deck">
@@ -416,14 +457,15 @@ export default function Rsvp() {
                           <h2 className="rsvp-name">{mm.first_name}</h2>
                         </div>
 
-                        <div className={`rsvp-toggle rsvp-toggle--${att || 'none'}`} role="radiogroup" aria-label={`${mm.first_name}'s response`}>
+                        <div className={`rsvp-toggle rsvp-toggle--${att || 'none'}${locked ? ' is-locked' : ''}`} role="radiogroup" aria-label={`${mm.first_name}'s response`}>
                           <span className="rsvp-toggle-thumb" aria-hidden="true" />
                           <button
                             type="button"
                             role="radio"
                             aria-checked={att === 'yes'}
+                            disabled={locked}
                             className="rsvp-toggle-opt rsvp-toggle-opt--yes"
-                            onClick={() => setAttendance(mm.id, att, att === 'yes' ? null : 'yes')}
+                            onClick={() => setAttendance(mm.id, att, 'yes')}
                           >
                             <IconCheck /> Joyfully Accepts
                           </button>
@@ -431,8 +473,9 @@ export default function Rsvp() {
                             type="button"
                             role="radio"
                             aria-checked={att === 'no'}
+                            disabled={locked}
                             className="rsvp-toggle-opt rsvp-toggle-opt--no"
-                            onClick={() => setAttendance(mm.id, att, att === 'no' ? null : 'no')}
+                            onClick={() => setAttendance(mm.id, att, 'no')}
                           >
                             <IconX /> Regretfully Declines
                           </button>
@@ -465,6 +508,9 @@ export default function Rsvp() {
                                     type="button"
                                     role="radio"
                                     aria-checked={selected}
+                                    // aria-disabled, not disabled: once locked the
+                                    // photo can still be opened, just not picked
+                                    aria-disabled={locked || undefined}
                                     className={`rsvp-meal-tile${selected ? ' is-on' : ''}${image ? ' has-image' : ''}`}
                                     data-meal={value}
                                     onClick={(e) => {
@@ -475,6 +521,7 @@ export default function Rsvp() {
                                         setZoom(image)
                                         return
                                       }
+                                      if (locked) return
                                       pickMeal(mm.id, d, value)
                                     }}
                                   >
@@ -511,11 +558,12 @@ export default function Rsvp() {
                               {DIETARY_OPTIONS.map(({ value, label }) => {
                                 const on = d.dietary_prefs.includes(value)
                                 return (
-                                  <label key={value} className={`rsvp-diet-opt${on ? ' is-on' : ''}`}>
+                                  <label key={value} className={`rsvp-diet-opt${on ? ' is-on' : ''}${locked ? ' is-locked' : ''}`}>
                                     <input
                                       type="checkbox"
                                       className="rsvp-diet-input"
                                       checked={on}
+                                      disabled={locked}
                                       onChange={() => toggleDiet(mm.id, d.dietary_prefs, value)}
                                     />
                                     <span className="rsvp-diet-box" aria-hidden="true"><IconCheck /></span>
@@ -526,16 +574,21 @@ export default function Rsvp() {
                             </div>
                           </fieldset>
 
-                          <label className="rsvp-field">
-                            <span className="rsvp-field-lbl">Other dietary restrictions or allergies (optional)</span>
-                            <textarea
-                              value={d.dietary_notes}
-                              onChange={(e) => setField(mm.id, 'dietary_notes', e.target.value)}
-                              rows={2}
-                              maxLength={500}
-                              placeholder="Allergies, intolerances, anything else we should know."
-                            />
-                          </label>
+                          {/* once locked, an empty box would only invite typing
+                              that can't be kept, so it goes */}
+                          {!(locked && !d.dietary_notes) && (
+                            <label className="rsvp-field">
+                              <span className="rsvp-field-lbl">Other dietary restrictions or allergies (optional)</span>
+                              <textarea
+                                value={d.dietary_notes}
+                                onChange={(e) => setField(mm.id, 'dietary_notes', e.target.value)}
+                                readOnly={locked}
+                                rows={2}
+                                maxLength={500}
+                                placeholder="Allergies, intolerances, anything else we should know."
+                              />
+                            </label>
+                          )}
                         </div>
                       </div>
                     </div>

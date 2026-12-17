@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Crown, Flower, Flower2, Gem, User } from 'lucide-react'
+import { Crown, Flower, Flower2, Gem, ShieldCheck, User } from 'lucide-react'
 import './Party.css'
 
 // Portraits live in src/assets/party, already cropped square on the face so the
@@ -19,7 +19,8 @@ const photo = (key) => (key && PHOTOS[key]) || ''
 // photo (leads, flower girl, ring bearer). A `photo` naming a file that isn't
 // there falls back to the placeholder icon, so the build never breaks on a
 // portrait that hasn't been added yet. A card shared by two people takes a list
-// of photos, and an empty entry is a blank circle until its photo is added.
+// of photos, and an empty entry is a blank circle until its photo is added; it
+// can take a list of badges too, one per circle, in the same order.
 const HER_SIDE = {
   key: 'her',
   label: 'Her Side',
@@ -29,7 +30,6 @@ const HER_SIDE = {
     { role: 'Bridesmaid', name: 'Evelyn Ysselstein', blurb: 'Sunset swims, paddle board partner, and a lifelong battle over who finishes the book first.', photo: 'Evelyn' },
     { role: 'Bridesmaid', name: 'Melissa Hannus', blurb: 'Loyal friend, adventure partner, and only slightly obsessed with her dog.', photo: 'Melissa' },
     { role: 'Bridesmaid', name: 'Cassidy Shortt', blurb: 'The reason my bookshelf is full and my coffee budget is empty.', photo: 'Cassidy' },
-    { role: 'Ring Bearer', name: 'Kathleen and Eleanor Box', blurb: 'Entrusted with the most important delivery of the day.', photo: ['Kathleen', ''], BadgeIcon: Gem },
   ],
 }
 
@@ -42,11 +42,24 @@ const HIS_SIDE = {
     { role: 'Groomsman', name: 'Todd Box', blurb: 'Part inherited brother, part handyman, part outdoorsman, and somehow responsible for three kids.', photo: 'Todd' },
     { role: 'Groomsman', name: 'Connor Caddigan', blurb: 'High school friend, former Big Red pilot, and victim of a golf swing that has never met a fairway it couldn’t avoid.', photo: 'Connor' },
     { role: 'Groomsman', name: 'Holden Ryder', blurb: 'Ben’s personal breaking-news service, fantasy football consultant, and occasional financial advisor specializing in unnecessary gambling.', photo: 'Holden' },
-    { role: 'Flower Boy', name: 'Timothy Box', blurb: 'Ready to scatter petals with great ceremony.', photo: 'Timothy', BadgeIcon: Flower },
   ],
 }
 
-function Photo({ name, tone }) {
+// Neither side's: centred under the two columns, in a tone halfway between
+// them (see .party-side--both). Cecilia and Eleanor's card is a placeholder for
+// now - a card leaves out any role or blurb it doesn't have yet, and each empty
+// photo entry is a blank circle until its portrait is added.
+const BOTH_SIDES = {
+  key: 'both',
+  label: 'Both Sides',
+  people: [
+    { role: 'Flower Boy & Ring Bearer', name: 'Timothy and Kathleen Box', blurb: 'Scattering petals and delivering the rings, with great ceremony.', photo: ['Timothy', 'Kathleen'], BadgeIcon: [Flower, Gem] },
+    // TODO(couple): the blurb is filler until the real one is written.
+    { role: 'Ring Security', name: 'Cecilia Beechey and Eleanor Box', blurb: 'Standing guard over the rings, and taking the job very seriously.', photo: ['', ''], BadgeIcon: [ShieldCheck, ShieldCheck] },
+  ],
+}
+
+function Photo({ name, tone, Badge }) {
   const src = photo(name)
   const src2x = photo(`${name}-2x`) || src
   return (
@@ -55,25 +68,29 @@ function Photo({ name, tone }) {
       style={src ? { '--photo': `url(${src})`, '--photo-2x': `url(${src2x})` } : undefined}
     >
       {!src && <User aria-hidden="true" />}
+      {Badge && <span className="party-badge" aria-hidden="true"><Badge /></span>}
     </figure>
   )
 }
 
 function Person({ person, tone, delay }) {
   const photos = [].concat(person.photo)
+  // A list gives each circle its own badge; a single badge goes on the last.
+  const badgeFor = (i) => (Array.isArray(person.BadgeIcon)
+    ? person.BadgeIcon[i]
+    : i === photos.length - 1 ? person.BadgeIcon : null)
   return (
     <article
-      className={`party-person${person.lead ? ' party-person--lead' : ''} rev-fade`}
+      className={`party-person${person.lead ? ' party-person--lead' : ''}${photos.length > 1 ? ' party-person--pair' : ''} rev-fade`}
       style={{ '--rd': `${delay}ms` }}
     >
       <div className={`party-photos${photos.length > 1 ? ' party-photos--pair' : ''}`}>
-        {photos.map((name, i) => <Photo key={i} name={name} tone={(tone + i) % 3} />)}
-        {person.BadgeIcon && <span className="party-badge" aria-hidden="true"><person.BadgeIcon /></span>}
+        {photos.map((name, i) => <Photo key={i} name={name} tone={(tone + i) % 3} Badge={badgeFor(i)} />)}
       </div>
       <div className="party-person-body">
-        <span className="party-role">{person.role}</span>
+        {person.role && <span className="party-role">{person.role}</span>}
         <h3 className="party-name">{person.name}</h3>
-        <p className="party-blurb">{person.blurb}</p>
+        {person.blurb && <p className="party-blurb">{person.blurb}</p>}
       </div>
     </article>
   )
@@ -98,6 +115,9 @@ function Side({ side, baseDelay }) {
 // at different heights. This measures the tallest card's natural height and
 // hands it to all of them as --party-card-h. Re-measured whenever the width
 // changes (resize and browser zoom both do that) and once the web fonts land.
+// A card with two circles is left out of the measuring: with less room for its
+// words it can run taller on a phone, and it does so alone rather than
+// stretching every other card on the page to match.
 function useEqualCardHeights() {
   const ref = useRef(null)
   useLayoutEffect(() => {
@@ -105,7 +125,7 @@ function useEqualCardHeights() {
     if (!root) return
     const measure = () => {
       root.style.removeProperty('--party-card-h')
-      const cards = root.querySelectorAll('.party-person')
+      const cards = root.querySelectorAll('.party-person:not(.party-person--pair)')
       const tallest = Math.max(0, ...Array.from(cards, (c) => c.offsetHeight))
       if (tallest) root.style.setProperty('--party-card-h', `${tallest}px`)
     }
@@ -141,6 +161,8 @@ export default function WeddingParty() {
           <Side side={HER_SIDE} baseDelay={190} />
           <div className="party-divider" aria-hidden="true"><span className="party-amp">&amp;</span></div>
           <Side side={HIS_SIDE} baseDelay={220} />
+          {/* its own full-width row under both columns (Party.css) */}
+          <Side side={BOTH_SIDES} baseDelay={300} />
         </div>
       </div>
     </section>

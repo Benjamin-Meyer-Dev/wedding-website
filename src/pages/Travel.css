@@ -96,14 +96,15 @@
   /* The map is the only flexible part of a venue card, so it takes whatever
      height is left once everything else in the first screen is accounted for:
      navbar clearance, the header (~25px of description plus its --dp title
-     and gap, App.css), the details panel (~214px) and the --scene-bottom gap.
+     and gap, App.css), the details panel (~237px, the time chip included)
+     and the --scene-bottom gap.
      That keeps the whole first row of cards on screen without scrolling;
      340px is the old fixed size, kept as the ceiling, and the 180px floor is
      where a shorter map stops being useful (the page scrolls past that
      instead). dvh second so it wins where supported: 100vh overstates the
      height behind a mobile URL bar. */
-  height: clamp(180px, calc(100vh - var(--content-top) - 255px - 108 * var(--dp)), 340px);
-  height: clamp(180px, calc(100dvh - var(--content-top) - 255px - 108 * var(--dp)), 340px);
+  height: clamp(180px, calc(100vh - var(--content-top) - 278px - 108 * var(--dp)), 340px);
+  height: clamp(180px, calc(100dvh - var(--content-top) - 278px - 108 * var(--dp)), 340px);
   overflow: hidden;
   background: var(--powder-deep);
   border-bottom: 1px solid var(--glass-border);
@@ -173,15 +174,27 @@
   color: var(--ink-blue);
   letter-spacing: -0.012em;
 }
+/* The "when" of each card (2:00 PM, 4:30 PM, the hotel's book-by date) is
+   what a guest comes back to check, so it sits on a chip tinted in the card's
+   own colour rather than as a line of small text. Squared-off corners, not a
+   pill, so it doesn't read as one more button beside the actions. The text
+   stays --accent-deep on every card: the lighter ceremony blue on this tint
+   falls under 4.5:1. The hotel's date can wrap on a phone, so the icon sits on
+   the first line rather than centring between two. */
 .tv-time {
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 10px 0 0;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(var(--tv-hover-rgb), 0.1);
+  border: 1px solid rgba(var(--tv-hover-rgb), 0.24);
   font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 13.5px;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  font-size: 15.5px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
   color: var(--accent-deep);
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -189,7 +202,7 @@
   display: inline-flex;
   align-items: flex-start;
   gap: 6px;
-  margin: 7px 0 0;
+  margin: 9px 0 0;
   font-family: var(--font-ui);
   font-weight: 400;
   font-size: 13px;
@@ -198,6 +211,14 @@
 }
 .tv-time svg, .tv-addr svg { width: var(--icon-inline); height: var(--icon-inline); flex: none; opacity: 0.85; }
 .tv-addr svg { margin-top: 1px; color: var(--accent); }
+/* a touch larger to match the bigger text, centred on its first line */
+.tv-time svg {
+  width: 16px;
+  height: 16px;
+  margin-top: calc((1.35em - 16px) / 2);
+  color: rgb(var(--tv-hover-rgb));
+  opacity: 1;
+}
 
 /* ---- actions: open the place, or start directions (guest picks their start) ---- */
 .tv-actions {
@@ -450,6 +471,19 @@
 /* the directions button leads — one shared accent fill on both venues */
 .tv-action--primary { color: #fff; border-color: transparent; background: var(--accent); }
 .tv-action--primary:hover { filter: brightness(1.07); }
+/* the hotel block's button once the block has closed (HOTEL_BLOCK_LOCK, in
+   src/lib/Deadlines.js): same shape, quietly greyed like the Gifts page's
+   "coming soon" buttons, and it no longer lifts under the pointer */
+.tv-action.is-disabled {
+  border-color: var(--rule-soft);
+  background: var(--powder-mist);
+  color: var(--text-muted);
+  cursor: default;
+}
+.tv-action.is-disabled:hover { transform: none; border-color: var(--rule-soft); }
+@media (hover: hover) {
+  .tv-action.is-disabled:hover svg { transform: none; }
+}
 
 /* ---------------- Responsive ---------------- */
 @media (max-width: 1200px) {
@@ -489,10 +523,10 @@
   .travel-section + .travel-section > .section-title { margin-top: 0; }
   /* same fit-the-first-screen sizing as desktop, for the first stacked card:
      the title and description come to ~100px here and the tighter details
-     panel ~202px */
+     panel ~225px */
   .tv-map {
-    height: clamp(160px, calc(100vh - var(--content-top) - 350px), 260px);
-    height: clamp(160px, calc(100dvh - var(--content-top) - 350px), 260px);
+    height: clamp(160px, calc(100vh - var(--content-top) - 373px), 260px);
+    height: clamp(160px, calc(100dvh - var(--content-top) - 373px), 260px);
   }
   /* 80% of the card width, badge centred, dashes filling each side */
 }

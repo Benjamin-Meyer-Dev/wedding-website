@@ -86,4 +86,8 @@ any hardcoded content needs to move behind auth. For most weddings: leave as-is.
 - `0012_drop_stray_meal_check.sql` drops `rsvps_meal_choice_check`, an inline
   check from the live table's original creation (not in any repo migration) that
   still held the old meal list and rejected `pasta` after 0011.
+- `0013_rsvp_deadline.sql` turns guests' RSVP saves away from the end of
+  April 1, 2027 (12:00 AM on April 2, Waterloo time). The RSVP page locks at the same moment
+  (`RSVP_LOCK` in `src/lib/Deadlines.js`): change one, change both. The SQL
+  editor still edits rsvps after the deadline, for late changes by hand.
 - The only billing surface is Supabase; no Storage / Edge Functions / Realtime in use.

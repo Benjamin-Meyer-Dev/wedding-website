@@ -89,6 +89,19 @@
   --party-card-border: rgba(45, 90, 122, 0.22);
   --party-glow-rgb: 45, 90, 122;
 }
+/* Both — neither side's: a dusty plum, each value the halfway mix of her rose
+   and his blue above. It takes a full row of its own under the two columns,
+   centred beneath the "&". */
+.party-side--both {
+  grid-column: 1 / -1;
+  --accent: #6a5b76;
+  --accent-soft: #a8b1c7;
+  --accent-deep: #554a61;
+  --party-deep: #393246;
+  --party-card: #f6f4f8;
+  --party-card-border: rgba(106, 91, 118, 0.24);
+  --party-glow-rgb: 106, 91, 118;
+}
 
 .party-side-title {
   margin: 0;
@@ -214,8 +227,8 @@
 }
 
 /* ---------------- Photo (uniform circle) ---------------- */
-/* Holds a card's circle(s) and anchors the role badge to the bottom-right of
-   the group, so a badge sits in the same place whether there are one or two. */
+/* Holds a card's circle(s). Each badge sits on its own circle (see
+   .party-badge), so a card for two people can show one per person. */
 .party-photos {
   position: relative;
   display: flex;
@@ -265,7 +278,8 @@
   box-shadow: 0 0 0 2px var(--accent), 0 12px 24px -14px rgba(var(--party-glow-rgb), 0.5);
 }
 
-/* crown / flower badge tucked on the lead's photo */
+/* role badge (crown, flower, ring, shield) tucked on the bottom-right of its
+   circle - the .party-photo it sits inside */
 .party-badge {
   position: absolute;
   right: -4px;
@@ -333,19 +347,50 @@
   .party-photo > svg { width: 44px; height: 44px; }
 }
 
+/* Desktop: the both-sides row spans the page, its cards side by side and
+   centred, none wider than a side column's card. A card with two circles takes
+   a wider share than a single: at an even split with singles its role, name
+   and blurb all wrapped, and as the tallest card on the page it set every
+   card's height (useEqualCardHeights), padding out both columns above. */
+@media (min-width: 1201px) {
+  .party-side--both .party-people {
+    max-width: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .party-side--both .party-person { flex: 1 1 0; max-width: 660px; }
+  .party-side--both .party-person--pair { flex-grow: 1.5; }
+}
+
 @media (max-width: 1200px) {
   .party-sides { grid-template-columns: 1fr; gap: 24px; }
   .party-side { gap: 16px; }
   /* One stacked column per side, so the cards get the FULL width to share.
      A single 640px card left ~320px of a 964px column empty; two-up fills it
      with a better measure (~58 characters) than one very wide card would have.
-     auto-fit + a 320px floor means this collapses back to one card per row on
-     anything narrower than ~700px, so phones are unaffected. The min(100%)
-     lets that one column shrink below 320px on the narrowest phones (a 320px
-     screen leaves 280px), where it used to push the cards off the right edge. */
+     Cards are at least 320px: three across from 988px of row (3 x 320 + two
+     14px gaps), two from 654px, and one per row below that, so phones are
+     unaffected. A flex row rather than a grid so that a last row left short
+     (five cards a side) sits centred at the same card width, where a grid
+     left it hanging at the left. The width comes from the row's own size (the
+     container queries), not the screen's. A card with two circles stays at
+     half a row where the singles go three across: a third left its words
+     about 130px beside the pair. */
   .party-people {
     max-width: 1100px;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    container-type: inline-size;
+  }
+  .party-person { flex: 0 0 100%; }
+  @container (min-width: 654px) {
+    .party-person { flex-basis: calc((100% - 14px) / 2); }
+  }
+  @container (min-width: 988px) {
+    .party-person { flex-basis: calc((100% - 2 * 14px) / 3); }
+    .party-person.party-person--pair { flex-basis: calc((100% - 14px) / 2); }
   }
   .party-divider {
     flex-direction: row;

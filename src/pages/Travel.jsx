@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
-  Clock as IconClock, MapPin as IconPin, Car as IconCar, Navigation as IconNav,
-  ExternalLink as IconExt, ArrowRight as IconArrow,
+  Clock as IconClock, CalendarClock as IconDeadline, MapPin as IconPin, Car as IconCar,
+  Navigation as IconNav, ExternalLink as IconExt, ArrowRight as IconArrow,
 } from 'lucide-react'
 import './Travel.css'
 import { isLiteMotion } from '../lib/Motion.js'
+import { HOTEL_BLOCK_LOCK, useDeadlinePassed } from '../lib/Deadlines.js'
 
 // The two venues for the day. The `address` drives the embedded Google map.
 const VENUES = [
@@ -48,8 +49,8 @@ const HOTEL = {
   // general Marriott page, which booked at the public rate.
   bookingUrl: 'https://www.marriott.com/event-reservations/reservation-link.mi?id=1797339445580&key=GRP&app=resvlink',
   rate: null,                 // e.g. '$189 / night'
-  // The last day to book through the block link (confirmed: Tuesday the 13th).
-  cutoff: 'Book in the block by Tuesday, April 13, 2027',
+  // The last day to book through the block link (confirmed: Wednesday the 14th).
+  cutoff: 'Book in the block by Wednesday, April 14, 2027',
   note: null,                 // a line of text under the hotel's name
 }
 
@@ -144,7 +145,12 @@ function Venue({ venue: v, i }) {
 // full row rather than sitting in a half-width column, and a 340px map stacked
 // on top of a full-width panel would be enormous.
 function Stay() {
-  const terms = [HOTEL.rate, HOTEL.cutoff].filter(Boolean).join('  ·  ')
+  // From HOTEL_BLOCK_LOCK the booking button stays in place, greyed out, and
+  // the book-by line says the block has closed instead.
+  const closed = useDeadlinePassed(HOTEL_BLOCK_LOCK)
+  const terms = closed
+    ? 'Our hotel block is now closed'
+    : [HOTEL.rate, HOTEL.cutoff].filter(Boolean).join('  ·  ')
   return (
       <article className="tv-venue tv-venue--stay glass rev-fade" style={{ '--rd': '580ms' }}>
         <MapPanel venue={HOTEL} delay={1460} />
@@ -152,7 +158,8 @@ function Stay() {
           <span className="tv-phase">{HOTEL.label}</span>
           <h2 className="tv-name">{HOTEL.name}</h2>
           {HOTEL.note && <p className="tv-note">{HOTEL.note}</p>}
-          {terms && <p className="tv-time"><IconClock />{terms}</p>}
+          {/* a date, not a time of day, so a calendar rather than the clock */}
+          {terms && <p className="tv-time"><IconDeadline />{terms}</p>}
           <p className="tv-addr"><IconPin /><span>{HOTEL.address ?? HOTEL.city}</span></p>
           <div className="tv-actions">
             {/* Get Directions leads and is the filled pill, identical to the two
@@ -162,7 +169,12 @@ function Stay() {
             <a className="tv-action tv-action--primary" href={dirUrl(HOTEL)} target="_blank" rel="noopener noreferrer">
               <IconNav /> Get Directions
             </a>
-            {HOTEL.bookingUrl && (
+            {HOTEL.bookingUrl && (closed ? (
+              // no href at all, so there's nothing to tap, open or copy
+              <span className="tv-action is-disabled" role="link" aria-disabled="true">
+                <IconExt /> Book in Our Hotel Block
+              </span>
+            ) : (
               <a
                 className="tv-action"
                 href={HOTEL.bookingUrl}
@@ -171,7 +183,7 @@ function Stay() {
               >
                 <IconExt /> Book in Our Hotel Block
               </a>
-            )}
+            ))}
           </div>
         </div>
       </article>

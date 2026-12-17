@@ -1064,3 +1064,50 @@
 @media (min-width: 701px) and (max-width: 1200px) {
   .rsvp-card-head { gap: 16px; }
 }
+
+/* ---------------- Locked (from RSVP_LOCK, src/lib/Deadlines.js) ----------------
+   Every card turns read-only: the guest's answers still show, in the same
+   chosen / unchosen looks as before, but nothing lifts, tilts or lights under
+   the pointer to suggest it could still be changed. Placed last, and each rule
+   outranks the hover rule it undoes, so it wins wherever it lands. */
+
+/* toggle: the unchosen side (both sides, for a guest who never answered)
+   fades back, and the "awaiting an answer" halo stops - there's no answer to
+   wait for now */
+.rsvp-toggle.is-locked { border-color: var(--rule-soft); }
+.rsvp-toggle.is-locked::after { content: none; }
+.rsvp-toggle-opt:disabled { cursor: default; }
+.rsvp-toggle.is-locked .rsvp-toggle-opt[aria-checked="false"] { opacity: 0.5; }
+.rsvp-toggle.is-locked .rsvp-toggle-opt[aria-checked="false"]:hover { color: var(--text-soft); }
+@media (hover: hover) {
+  .rsvp-toggle-opt:disabled:hover svg { transform: none; }
+}
+
+/* meals: only the photo still responds (it opens in the lightbox) */
+.rsvp-meal-tile[aria-disabled="true"] { cursor: default; }
+.rsvp-meal-tile[aria-disabled="true"]:not(.is-on):hover,
+.rsvp-meal-tile[aria-disabled="true"]:not(.is-on):active {
+  transform: none;
+  border-color: var(--rule-soft);
+  box-shadow: 0 10px 28px -22px rgba(21, 50, 74, 0.4);
+}
+.rsvp-meal-tile[aria-disabled="true"]:not(.is-on):hover .rsvp-meal-image { filter: none; }
+.rsvp-meal-tile[aria-disabled="true"]:not(.is-on):hover .rsvp-meal-lbl { color: var(--ink-blue); }
+
+/* dietary boxes: the unticked ones fade back, as the unchosen meals do */
+.rsvp-diet-opt.is-locked { cursor: default; }
+.rsvp-diet-opt.is-locked:active { transform: none; }
+.rsvp-diet-opt.is-locked:not(.is-on) { opacity: 0.55; }
+@media (hover: hover) {
+  .rsvp-diet-opt.is-locked:not(.is-on):hover {
+    border-color: var(--rule-soft);
+    box-shadow: 0 10px 28px -22px rgba(21, 50, 74, 0.4);
+  }
+}
+
+/* notes: still selectable and read aloud, just not editable */
+.rsvp-field textarea[readonly] { cursor: default; }
+.rsvp-field textarea[readonly]:hover {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: var(--rule-soft);
+}
