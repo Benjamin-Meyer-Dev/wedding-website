@@ -46,16 +46,15 @@ const HIS_SIDE = {
 }
 
 // Neither side's: centred under the two columns, in a tone halfway between
-// them (see .party-side--both). Cecilia and Eleanor's card is a placeholder for
-// now - a card leaves out any role or blurb it doesn't have yet, and each empty
-// photo entry is a blank circle until its portrait is added.
+// them (see .party-side--both). A card leaves out any role or blurb it doesn't
+// have yet, and an empty photo entry is a blank circle until its portrait is added.
 const BOTH_SIDES = {
   key: 'both',
   label: 'Both Sides',
   people: [
-    { role: 'Flower Boy & Ring Bearer', name: 'Timothy and Kathleen Box', blurb: 'Scattering petals and delivering the rings, with great ceremony.', photo: ['Timothy', 'Kathleen'], BadgeIcon: [Flower, Gem] },
+    { role: 'Ring Bearer & Flower Boy', name: 'Kathleen and Timothy Box', blurb: 'Delivering the rings and scattering petals, with great ceremony.', photo: ['Kathleen', 'Timothy'], BadgeIcon: [Gem, Flower] },
     // TODO(couple): the blurb is filler until the real one is written.
-    { role: 'Ring Security', name: 'Cecilia Beechey and Eleanor Box', blurb: 'Standing guard over the rings, and taking the job very seriously.', photo: ['', ''], BadgeIcon: [ShieldCheck, ShieldCheck] },
+    { role: 'Ring Security', name: 'Cecilia Beechey and Eleanor Box', blurb: 'Standing guard over the rings, and taking the job very seriously.', photo: ['Cecilia', 'Nora'], BadgeIcon: [ShieldCheck, ShieldCheck] },
   ],
 }
 

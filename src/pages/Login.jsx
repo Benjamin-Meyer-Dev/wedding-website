@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react'
-import { Eye, EyeOff, CircleAlert, Check } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Eye, EyeOff, CircleAlert, Check, Gift } from 'lucide-react'
 import heroPhoto from '../assets/HomePage.jpg'
 import { supabase } from '../lib/Supabase'
+import { SITE_OPEN, hasEarlyAccess, useDeadlinePassed } from '../lib/Deadlines.js'
 import { forgetPassword, rememberPassword } from '../lib/RememberedPassword.js'
 import { retryImage } from '../lib/RetryImage.js'
 import './Login.css'
@@ -63,19 +64,57 @@ export default function Login() {
   const [pwAnimating, setPwAnimating] = useState(false)
   // Errors surface as a toast pill at the top of the screen (no inline text).
   // `id` keys the element so back-to-back failures replay the drop-in.
-  const [alert, setAlert] = useState(null) // { id, text, leaving }
+  const [alert, setAlert] = useState(null) // { id, text, tone, leaving }
   const [loading, setLoading] = useState(false)
+  // Before SITE_OPEN the card says when the site opens, and only the
+  // early-access logins can sign in. Flips by itself at the opening.
+  const siteOpen = useDeadlinePassed(SITE_OPEN)
 
-  const showAlert = (text) => setAlert({ id: Date.now(), text, leaving: false })
+  // tone: 'error' (red), or 'info' for the not-open-yet reply
+  const showAlert = (text, tone = 'error') => setAlert({ id: Date.now(), text, tone, leaving: false })
 
-  // Auto-dismiss: hold ~4s, play the slide-out, then unmount.
+  // Auto-dismiss: hold ~5s, play the slide-out, then unmount.
   useEffect(() => {
     if (!alert) return
     const t = alert.leaving
       ? setTimeout(() => setAlert(null), 300)
-      : setTimeout(() => setAlert((a) => (a && a.id === alert.id ? { ...a, leaving: true } : a)), 3900)
+      : setTimeout(() => setAlert((a) => (a && a.id === alert.id ? { ...a, leaving: true } : a)), 5000)
     return () => clearTimeout(t)
   }, [alert])
+
+  // ---- Enter on a PC ----
+  // Enter in a field already submits (the form's own behaviour), but the page
+  // loads with nothing focused, so a guest whose username is remembered, or
+  // whose browser filled both boxes in, pressed Enter and nothing happened.
+  const usernameRef = useRef(null)
+  const passwordRef = useRef(null)
+  const submitRef = useRef(null)
+
+  // With a mouse, start in the first empty box: the password when the
+  // username is remembered. Not on touch screens, where focusing a box opens
+  // the keyboard over the page before the guest has asked for it.
+  useEffect(() => {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    const box = username ? passwordRef.current : usernameRef.current
+    box?.focus({ preventScroll: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // And Enter anywhere else on the login (after a click on the background,
+  // say) presses Login. Controls keep their own Enter: the boxes and the
+  // checkbox submit by themselves, and a focused button presses itself.
+  // Clicking the button, not submitting the form, so it does nothing while
+  // it's disabled mid-sign-in.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Enter' || e.repeat || e.isComposing || e.defaultPrevented) return
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.target instanceof Element && e.target.closest('input, button, a, select, textarea, [contenteditable]')) return
+      e.preventDefault()
+      submitRef.current?.click()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // Unticking forgets the saved username at once, not at the next sign-in, so
   // walking away from the login screen leaves no trace of it. Ticking saves
@@ -102,6 +141,13 @@ export default function Login() {
     e.preventDefault()
     setAlert(null)
     const cleanUsername = normalizeUsername(username)
+    // Not open yet: turn the guest away without trying their password, so a
+    // right one and a wrong one get the same answer. The clock is read here as
+    // well as through `siteOpen`, for the moments before its timer catches up.
+    if (Date.now() < SITE_OPEN.getTime() && !hasEarlyAccess(cleanUsername)) {
+      showAlert('Nice try! No unwrapping until December 25.', 'info')
+      return
+    }
     if (!cleanUsername || !password) {
       showAlert('Please enter your username and password.')
       return
@@ -125,14 +171,16 @@ export default function Login() {
   }
 
   return (
-    <section className="scene login">
+    <section className={`scene login${siteOpen ? '' : ' login--locked'}`}>
       {alert && (
         <div
           key={alert.id}
-          className={`login-alert${alert.leaving ? ' login-alert--out' : ''}`}
+          className={`login-alert login-alert--${alert.tone}${alert.leaving ? ' login-alert--out' : ''}`}
           role="alert"
         >
-          <CircleAlert aria-hidden="true" />
+          <span className="login-alert-icon" aria-hidden="true">
+            {alert.tone === 'info' ? <Gift /> : <CircleAlert />}
+          </span>
           <span>{alert.text}</span>
         </div>
       )}
@@ -167,6 +215,17 @@ export default function Login() {
         <div className="login-rule rev-grow" style={{ '--rd': '340ms' }} />
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
+          {/* Until the site opens. The form stays usable for the early-access
+              logins; everyone else gets the info alert on submit. */}
+          {!siteOpen && (
+            <p className="login-notice rev" style={{ '--rd': '355ms' }}>
+              <Gift aria-hidden="true" />
+              <span className="login-notice-text">
+                <strong>No peeking until Christmas!</strong>
+                <span className="login-notice-sub">The site is still under the tree. Come back December 25 to unwrap it.</span>
+              </span>
+            </p>
+          )}
           {/* a div, not a wrapping label like the password's: the remember
               box is a label of its own, and labels can't nest */}
           <div className="field rev" style={{ '--rd': '370ms' }}>
@@ -186,6 +245,7 @@ export default function Login() {
               </label>
             </div>
             <input
+              ref={usernameRef}
               id={usernameId}
               type="text"
               autoComplete="username"
@@ -202,6 +262,7 @@ export default function Login() {
             <span className="field-lbl">Password</span>
             <div className="field-input-wrap">
               <input
+                ref={passwordRef}
                 type={pwTextShown ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
@@ -223,7 +284,7 @@ export default function Login() {
             </div>
           </label>
 
-          <button type="submit" className="login-btn rev" style={{ '--rd': '480ms' }} disabled={loading}>
+          <button ref={submitRef} type="submit" className="login-btn rev" style={{ '--rd': '480ms' }} disabled={loading}>
             {loading ? 'Signing In…' : 'Login'}
           </button>
         </form>

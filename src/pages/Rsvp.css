@@ -743,6 +743,18 @@
   gap: 28px;
   width: 100%;
 }
+/* Name on the left, toggle on the right. With the in-card arrows showing
+   (901-1200px), space-between alone shared the free room out between all four
+   items, so the name drifted toward the middle; the auto margin takes all of it,
+   leaving ‹ name ...... toggle ›. (In the ≤900px grid the toggle is full width,
+   so the margin comes to 0.) */
+.rsvp-card-head .rsvp-toggle { margin-left: auto; }
+/* Open, the meal section's divider sat only the card's 10px gap under the head,
+   against the card's 34px padding above it, so the head looked pushed down onto
+   the line. This margin evens the two out: 10px + 24px = 34px. Closed, the
+   section's -28px margin already leaves 34px under the head, as on top. Phones
+   pad the card by 22px instead, and match it in the ≤520px block below. */
+.rsvp-deck .rsvp-extras.is-open { margin-top: 24px; }
 /* flex: none + nowrap: beside the toggle on tablet widths the column used to
    give way first and "Guest 1 of 2" broke onto two lines; the toggle has the
    room to spare, so it is the one that narrows. */
@@ -908,8 +920,14 @@
 
 /* Narrow cards: grid head — row 1 is ‹ name ›, row 2 a full-width toggle.
    The arrows are placed explicitly (auto-flow would drop the trailing arrow
-   onto its own row after the spanning toggle). */
-@media (max-width: 700px) {
+   onto its own row after the spanning toggle).
+   900px, not 700: the one-row head needs about 760px of card for "Benjamin"
+   (the toggle can't narrow past its ~416px of unwrapped labels, plus two
+   arrows, three gaps and the padding). Up to ~810px of viewport it didn't
+   fit, so on an iPad mini held upright the › arrow pushed into the card's
+   edge and the toggle was squeezed. 900 leaves room for names a few letters
+   longer. */
+@media (max-width: 900px) {
   .rsvp-card-head {
     display: grid;
     grid-template-columns: auto 1fr auto;
@@ -932,6 +950,10 @@
      outranks the .rsvp-card mobile rule above) so the card content — and the
      meal tiles — get the phone's full width instead of looking skinny. */
   .rsvp-deck .rsvp-card { padding: 22px 16px; }
+  /* Keep the open card's divider as far under the head as the padding is
+     above it (10px card gap + 12px = 22px), like the 34px pair on wider
+     screens. */
+  .rsvp-deck .rsvp-extras.is-open { margin-top: 12px; }
   /* A clean two-row segmented control: moderate radii instead of the desktop
      pill (999px), which looked like an oversized lozenge once stacked. */
   .rsvp-toggle { grid-template-columns: 1fr; border-radius: 16px; }
@@ -1060,8 +1082,8 @@
 
 /* The one-row card head (tablets) gains the two in-card arrows — tighten the
    base 28px gap so name + toggle + arrows fit. min-width-scoped so it can't
-   clobber the ≤700px grid head's 12px gap. */
-@media (min-width: 701px) and (max-width: 1200px) {
+   clobber the ≤900px grid head's 12px gap. */
+@media (min-width: 901px) and (max-width: 1200px) {
   .rsvp-card-head { gap: 16px; }
 }
 

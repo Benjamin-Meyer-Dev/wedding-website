@@ -11,6 +11,7 @@ import { HouseholdProvider } from './lib/HouseholdContext.jsx'
 import { isLiteMotion } from './lib/Motion.js'
 import { clearStoredAuth, useIdleLogout } from './lib/IdleLogout.js'
 import { waitForScene } from './lib/SceneReady.js'
+import { SITE_OPEN, hasEarlyAccess, useDeadlinePassed } from './lib/Deadlines.js'
 import './styles/App.css'
 
 // Everything past the first screen loads as its own chunk. The login and the
@@ -81,6 +82,29 @@ const CURTAIN_TIMING = { '--curtain-cover': `${COVER_MS}ms`, '--curtain-reveal':
 // Sentinel `pending` target: the curtain is covering the LOGIN, and at the
 // midpoint it swaps the auth gate to the app instead of switching pages.
 const ENTER_APP = '__enter-app__'
+
+// ---- Before the site opens ----
+// Until SITE_OPEN only the early-access logins get past the login (see
+// Deadlines.js). The login form turns everyone else away before signing in;
+// this catches a session that exists anyway: one already stored on a device,
+// or one made another way. A shut-out session never reaches the app: the login
+// stays up while it is signed out.
+const usernameOf = (session) => session?.user?.email?.split('@')[0] ?? ''
+const isShutOut = (session, siteOpen) => Boolean(session) && !siteOpen && !hasEarlyAccess(usernameOf(session))
+
+// End this device's session. 'local' ends only this device's session; the
+// default ('global') would also sign out anyone else using the same login.
+// That call needs the network (to revoke the refresh token, or first to
+// refresh an expired access token). If it fails, delete the stored session and
+// try again: with nothing stored, signOut is local-only and still emits
+// SIGNED_OUT, which the auth listener turns into the login screen.
+async function endLocalSession() {
+  const { error } = await supabase.auth.signOut({ scope: 'local' })
+  if (error) {
+    clearStoredAuth()
+    await supabase.auth.signOut({ scope: 'local' })
+  }
+}
 
 function LazyPage({ name }) {
   const Page = PAGES[name]
@@ -164,7 +188,12 @@ export default function App() {
       // (gateRef guards against SIGNED_IN re-fires while already in the app;
       // authSettledRef against the restore-a-stored-session SIGNED_IN that
       // arrives on every page load before the initial gate is known.)
-      if (event === 'SIGNED_IN' && authSettledRef.current && gateRef.current === 'login') {
+      // (Nor for a login shut out until the site opens: it is signed straight
+      // back out below, so the login stays put.)
+      if (
+        event === 'SIGNED_IN' && authSettledRef.current && gateRef.current === 'login'
+        && !isShutOut(s, Date.now() >= SITE_OPEN.getTime())
+      ) {
         setPending(ENTER_APP)
         setPhase('cover')
       }
@@ -172,20 +201,15 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
 
-  // Away too long: end the session. 'local' ends only this device's session;
-  // the default ('global') would also sign out anyone else using the same
-  // login. That call needs the network (to revoke the refresh token, or first
-  // to refresh an expired access token). If it fails, delete the stored session
-  // and try again: with nothing stored, signOut is local-only and still emits
-  // SIGNED_OUT, which the listener above turns into the login screen.
-  const handleAway = useCallback(async () => {
-    const { error } = await supabase.auth.signOut({ scope: 'local' })
-    if (error) {
-      clearStoredAuth()
-      await supabase.auth.signOut({ scope: 'local' })
-    }
-  }, [])
-  useIdleLogout(Boolean(session), handleAway)
+  // Away too long: end the session.
+  useIdleLogout(Boolean(session), endLocalSession)
+
+  // Not open yet, and this login isn't let in early: show the login, and end
+  // the session. `gate` is left alone; the SIGNED_OUT that follows resets it.
+  const siteOpen = useDeadlinePassed(SITE_OPEN)
+  const shutOut = isShutOut(session, siteOpen)
+  useEffect(() => { if (shutOut) endLocalSession() }, [shutOut])
+  const shownGate = shutOut ? 'login' : gate
 
   // Drive the curtain timeline.
   // The cover waits for the chunk, swaps, and stays shut ('swapped') until the
@@ -296,7 +320,7 @@ export default function App() {
   // navigation never actually waits on a network round trip. Idle-scheduled and
   // one at a time: the fetches must not compete with the page that is on screen.
   useEffect(() => {
-    if (gate !== 'app' || !introDone) return
+    if (shownGate !== 'app' || !introDone) return
     // Safari has no requestIdleCallback. Its old 300ms timer fired while page
     // entrances were still animating and parsed every lazy chunk in that busy
     // window. Give the first scene a quiet beat, especially on the lite tier.
@@ -315,7 +339,7 @@ export default function App() {
     }
     handle = idle(next)
     return () => { cancelled = true; if (handle != null) cancelIdle(handle) }
-  }, [gate, introDone])
+  }, [shownGate, introDone])
 
   // The scene exists from the moment the loader starts to leave, but it waits
   // on frame zero (see `.is-held` in Scene.css) until it is actually shown:
@@ -348,14 +372,14 @@ export default function App() {
     <>
       <div
         ref={appRef}
-        className={`app${gate === 'app' ? ` app--page-${page}` : ''}${held ? ' is-held' : ''}${veiled ? ' is-veiled' : ''}`}
+        className={`app${shownGate === 'app' ? ` app--page-${page}` : ''}${held ? ' is-held' : ''}${veiled ? ' is-veiled' : ''}`}
       >
         <BackgroundOrbs />
         <SceneDecor />
-        {showApp && gate === 'login' && <MemoLogin />}
+        {showApp && shownGate === 'login' && <MemoLogin />}
         {/* Mounted as soon as the gate is known, so the household is fetched
             while the loader is still up; the scene itself waits for showApp. */}
-        {gate === 'app' && (
+        {shownGate === 'app' && (
           <HouseholdProvider>
             {showApp && (
               <>

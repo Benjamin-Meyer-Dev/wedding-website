@@ -31,9 +31,9 @@
   --rule: rgba(58, 111, 149, 0.4);
   --rule-soft: rgba(58, 111, 149, 0.18);
 
-  /* Type */
-  --font-display: 'Playfair Display', Georgia, serif;
-  --font-amp: 'Playfair Display', Georgia, serif;
+  /* Type. 'Wedding Serif' is Playfair Display with a legible "e", see Fonts.css */
+  --font-display: 'Wedding Serif', Georgia, serif;
+  --font-amp: 'Wedding Serif', Georgia, serif;
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* Fixed-navbar geometry → page content offset. --topbar-h is measured live by

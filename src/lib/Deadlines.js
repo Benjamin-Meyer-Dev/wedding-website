@@ -1,7 +1,22 @@
 import { useEffect, useState } from 'react'
 
 // The site's deadlines, as exact moments in Waterloo time. April is daylight
-// time there (EDT, UTC-4), hence the -04:00.
+// time there (EDT, UTC-4), hence the -04:00; December is standard time (EST,
+// UTC-5).
+
+// The site opens at 12:00 AM on December 25. Until then the login turns guests
+// away (with a notice saying when to come back), and a session already on a
+// device is signed out, so none of the pages can be reached. Only the logins in
+// EARLY_ACCESS get in before then. This is the page's lock alone: the database
+// doesn't know about it.
+export const SITE_OPEN = new Date('2026-12-25T00:00:00-05:00')
+
+// Usernames (the part of the login's email before the @) let in before
+// SITE_OPEN: the test login and the couple's own, for checking the site ahead
+// of the opening. Written as the login normalises them (lowercase letters and
+// digits only; see normalizeUsername in Login.jsx).
+const EARLY_ACCESS = ['test', 'benjaminelizabeth']
+export const hasEarlyAccess = (username) => EARLY_ACCESS.includes(username)
 
 // RSVPs lock at the end of April 1 (12:00 AM on April 2), so "respond by
 // April 1" includes the whole day. This only locks the page: the database
