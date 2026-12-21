@@ -174,7 +174,7 @@
   color: var(--ink-blue);
   letter-spacing: -0.012em;
 }
-/* The "when" of each card (2:00 PM, 4:30 PM, the hotel's book-by date) is
+/* The "when" of each card (2:00 PM, 4:00 PM, the hotel's book-by date) is
    what a guest comes back to check, so it sits on a chip tinted in the card's
    own colour rather than as a line of small text. Squared-off corners, not a
    pill, so it doesn't read as one more button beside the actions. The text

@@ -50,11 +50,10 @@ const HIS_SIDE = {
 // have yet, and an empty photo entry is a blank circle until its portrait is added.
 const BOTH_SIDES = {
   key: 'both',
-  label: 'Both Sides',
+  label: 'Special Assignments',
   people: [
-    { role: 'Ring Bearer & Flower Boy', name: 'Kathleen and Timothy Box', blurb: 'Delivering the rings and scattering petals, with great ceremony.', photo: ['Kathleen', 'Timothy'], BadgeIcon: [Gem, Flower] },
-    // TODO(couple): the blurb is filler until the real one is written.
-    { role: 'Ring Security', name: 'Cecilia Beechey and Eleanor Box', blurb: 'Standing guard over the rings, and taking the job very seriously.', photo: ['Cecilia', 'Nora'], BadgeIcon: [ShieldCheck, ShieldCheck] },
+    { role: 'Ring Bearer & Flower Boy', name: 'Kathleen and Timothy Box', blurb: 'Two very important little helpers, bringing the rings and a little extra magic to our walk down the aisle.', photo: ['Kathleen', 'Timothy'], BadgeIcon: [Gem, Flower] },
+    { role: 'Ring Security', name: 'Cecilia Beechey and Eleanor Box', blurb: 'Keeping a close eye on the rings, with a little help from the newest member of the security team.', photo: ['Cecilia', 'Nora'], BadgeIcon: [ShieldCheck, ShieldCheck] },
   ],
 }
 

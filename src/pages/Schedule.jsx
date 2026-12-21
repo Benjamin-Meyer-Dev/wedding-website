@@ -15,18 +15,29 @@ import { retryImage } from '../lib/RetryImage.js'
 
 // One continuous timeline of the day, flowing from the afternoon ceremony
 // into the evening reception. Each event's end is the next event's start
-// (the last runs to midnight). `photo` is a bundled image from src/assets;
+// (the last is a send-off, so it shows just its time). A `time` of null isn't
+// announced yet and shows as TBA. `photo` is a bundled image from src/assets;
 // `icon` is the Lucide icon shown in the event's timeline medallion.
+const TBA = 'Stay Tuned'
 const EVENTS = [
   { time: '1:30 PM', title: 'Guests Arrive', venue: 'St. Agnes Church', desc: 'Find your seat before the procession.', phase: 'ceremony', icon: 'arrive', photo: welcomePhoto },
   { time: '2:00 PM', title: 'Mass Starts', venue: 'St. Agnes Church', desc: 'The nuptial Mass begins.', phase: 'ceremony', icon: 'church', photo: massPhoto },
-  { time: '3:30 PM', title: 'Travel to Reception', venue: 'En route', desc: 'A short drive over to the celebration.', phase: 'ceremony', icon: 'car', photo: travelPhoto },
-  { time: '4:30 PM', title: 'Cocktail Hour', venue: 'Rebel Creek Golf Club', desc: 'Drinks & canapés out on the terrace.', phase: 'reception', icon: 'cocktail', photo: cocktailPhoto },
-  { time: '6:00 PM', title: 'Dinner Starts', venue: 'Rebel Creek Golf Club', desc: 'A seated dinner is served.', phase: 'reception', icon: 'dinner', photo: dinnerPhoto },
-  { time: '8:00 PM', title: 'Party Time', venue: 'Rebel Creek Golf Club', desc: 'The dance floor opens, let’s celebrate.', phase: 'reception', icon: 'music', photo: partyPhoto },
-  { time: '11:30 PM', title: 'Last Call', venue: 'Rebel Creek Golf Club', desc: 'One more from the bar before we wrap.', phase: 'reception', icon: 'glass', photo: barPhoto },
-  { time: '12:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'A sparkler send-off as you head home.', phase: 'reception', icon: 'home', photo: sparklersPhoto },
+  { time: '3:00 PM', title: 'Travel to Reception', venue: 'En route', desc: 'A short drive over to the celebration.', phase: 'ceremony', icon: 'car', photo: travelPhoto },
+  { time: null, title: 'Cocktail Hour', venue: 'Rebel Creek Golf Club', desc: 'Drinks & canapés out on the terrace.', phase: 'reception', icon: 'cocktail', photo: cocktailPhoto },
+  { time: null, title: 'Dinner Starts', venue: 'Rebel Creek Golf Club', desc: 'A seated dinner is served.', phase: 'reception', icon: 'dinner', photo: dinnerPhoto },
+  { time: null, title: 'Party Time', venue: 'Rebel Creek Golf Club', desc: 'The dance floor opens, let’s celebrate.', phase: 'reception', icon: 'music', photo: partyPhoto },
+  { time: '12:30 AM', title: 'Last Call', venue: 'Rebel Creek Golf Club', desc: 'One more from the bar before we wrap.', phase: 'reception', icon: 'glass', photo: barPhoto },
+  { time: '1:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'A sparkler send-off as you head home.', phase: 'reception', icon: 'home', photo: sparklersPhoto },
 ]
+
+// On the vertical (phone) timeline the cards don't repeat the venue. A heading
+// gives it instead: one above the first event, and one on the line where the
+// day turns to the reception.
+const PHASES = {
+  ceremony: { label: 'Ceremony', venue: 'St. Agnes Church' },
+  reception: { label: 'Reception', venue: 'Rebel Creek Golf Club' },
+}
+const startsPhase = (i) => i === 0 || EVENTS[i].phase !== EVENTS[i - 1].phase
 
 // The first reception event: on the desktop timeline the bar blends from the
 // ceremony colour to the reception colour between its circle and the one
@@ -47,11 +58,14 @@ const ROTATE_MS = 8000   // how long each card stays up
 // then fades + settles back in over the second half, as the pulse arrives.
 const SWAP_AT = 225
 // The last event is a send-off (a moment, not a span), so it shows just its
-// time; every other event shows a start–end range.
+// time; every other event shows a start–end range. An event whose time isn't
+// set yet shows TBA, and the one before it just its start (its end is unknown).
 const endOf = (i) => (i < EVENTS.length - 1 ? EVENTS[i + 1].time : null)
-const timeText = (i) => {
+const timeText = (i, sep = ' – ') => {
+  const { time } = EVENTS[i]
+  if (!time) return TBA
   const end = endOf(i)
-  return end ? `${EVENTS[i].time} – ${end}` : EVENTS[i].time
+  return end ? `${time}${sep}${end}` : time
 }
 
 // ---------- Lucide line-icons, one per timeline event ----------
@@ -61,6 +75,28 @@ function Icon({ name }) {
   return C ? <C /> : null
 }
 const Pin = () => <MapPin />
+
+// Positions the vertical comet on the timeline element `el`: its fill from the
+// first event's circle to the active one's (index `i`), out of the
+// first-to-last span. Each circle's centre is read off the page, since each
+// sits level with the middle of its own card and the cards differ in height.
+// offsetTop, not getBoundingClientRect: the active circle is scaled, and the
+// events rise in on a transform, both of which offsets ignore. A circle's
+// offsetParent is its event, an event's is the timeline.
+function placeComet(el, i) {
+  const centres = [...el.querySelectorAll('.tl-node')].map((node) => {
+    const m = node.querySelector('.tl-marker')
+    return node.offsetTop + m.offsetTop + m.offsetHeight / 2
+  })
+  if (!centres.length) return
+  const start = centres[0]
+  const fill = Math.max(0, centres[Math.min(i, centres.length - 1)] - start)
+  const total = Math.max(1, centres[centres.length - 1] - start)
+  el.style.setProperty('--tl-start', `${start}px`)
+  el.style.setProperty('--tl-total', `${total}px`)
+  el.style.setProperty('--tl-fill', `${fill}px`)
+  el.style.setProperty('--tl-frac', `${fill / total}`)
+}
 
 export default function Schedule() {
   const [liteMotion] = useState(isLiteMotion)
@@ -136,10 +172,13 @@ export default function Schedule() {
   }, [activeIdx, displayIdx])
 
   // Vertical comet geometry: the horizontal bar is driven by the linear
-  // --tl-progress fraction, but the stacked mobile cards have uneven heights, so
-  // measure the markers' real offsets. --tl-fill (px) positions the head and
-  // --tl-frac (0..1 of --tl-total) scales the fill; CSS transitions both, so the
+  // --tl-progress fraction, but each stacked circle sits level with the middle
+  // of its card and the cards have uneven heights, so measure the circles'
+  // real centres (placeComet, above). --tl-fill (px) positions the head and
+  // --tl-frac (0..1 of --tl-total) sizes the fill; CSS transitions both, so the
   // comet travels to the active circle just like the horizontal one.
+  // --tl-switch-at is the reception pin's centre, where the line turns from
+  // light to dark blue, so the fill can paint the same switch in the same place.
   // The observer is set up once and reads the live index through a ref —
   // re-subscribing a ResizeObserver on every rotation forced an extra layout
   // pass each time. Re-measures on reflow (resize / font + image loads).
@@ -149,15 +188,15 @@ export default function Schedule() {
     const el = timelineRef.current
     if (!el) return
     const measure = () => {
-      const nodes = el.querySelectorAll('.tl-node')
-      if (!nodes.length) return
-      const i = Math.min(activeRef.current, nodes.length - 1)
-      const top = nodes[0].offsetTop
-      const fill = Math.max(0, nodes[i].offsetTop - top)
-      const total = Math.max(1, nodes[nodes.length - 1].offsetTop - top)
-      el.style.setProperty('--tl-total', `${total}px`)
-      el.style.setProperty('--tl-fill', `${fill}px`)
-      el.style.setProperty('--tl-frac', `${fill / total}`)
+      placeComet(el, activeRef.current)
+      // Offsets, as in placeComet. The pin's offsetParent is its heading
+      // (position: relative), the heading's is the timeline. Hidden on the
+      // desktop layout (display: none), where only the horizontal bar is used.
+      const pin = el.querySelector('.tl-phase--reception .tl-phase-pin')
+      const phase = pin?.offsetParent
+      if (phase) {
+        el.style.setProperty('--tl-switch-at', `${phase.offsetTop + pin.offsetTop + pin.offsetHeight / 2}px`)
+      }
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -167,16 +206,7 @@ export default function Schedule() {
   // Re-position on every change of the active node (cheap: reads offsets that
   // the browser already has, no observer churn).
   useEffect(() => {
-    const el = timelineRef.current
-    if (!el) return
-    const nodes = el.querySelectorAll('.tl-node')
-    if (!nodes.length) return
-    const i = Math.min(activeIdx ?? 0, nodes.length - 1)
-    const top = nodes[0].offsetTop
-    const fill = Math.max(0, nodes[i].offsetTop - top)
-    const total = Math.max(1, nodes[nodes.length - 1].offsetTop - top)
-    el.style.setProperty('--tl-fill', `${fill}px`)
-    el.style.setProperty('--tl-frac', `${fill / total}`)
+    if (timelineRef.current) placeComet(timelineRef.current, activeIdx ?? 0)
   }, [activeIdx])
 
   const covering = activeIdx !== displayIdx
@@ -310,55 +340,70 @@ export default function Schedule() {
           <span className="timeline-head" aria-hidden="true" />
 
           {EVENTS.map((ev, idx) => (
-            <article
-              className={`tl-node tl-node--${ev.phase}${activeIdx === idx ? ' is-active' : ''}${pinned === idx ? ' is-pinned' : ''}`}
-              style={{ '--i': idx }}
-              key={idx}
-              data-idx={idx} /* read back by the scroll hit test above */
-              role="listitem"
-              tabIndex={0}
-              aria-label={`${endOf(idx) ? `${ev.time} to ${endOf(idx)}` : ev.time}, ${ev.title}, ${ev.venue}. ${ev.desc}`}
-              onMouseEnter={() => enter(idx)}
-              onMouseLeave={() => setHovered(null)}
-              onFocus={() => enter(idx)}
-              onBlur={() => setHovered(null)}
-              onClick={() => toggle(idx)}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  toggle(idx)
-                }
-              }}
-            >
-              <span className="tl-marker" aria-hidden="true"><Icon name={ev.icon} /></span>
-
-              <div className="tl-base">
-                <span className="tl-time">{ev.time}</span>
-                {/* lines are blocks on desktop, inline (space kept) on phones */}
-                <span className="tl-title">
-                  {titleLines(ev.title).map((line, i) => (
-                    <Fragment key={i}>{i > 0 && ' '}<span className="tl-title-line">{line}</span></Fragment>
-                  ))}
-                </span>
-              </div>
-
-              {/* Inline detail — shown in the mobile/vertical layout only, with
-                  a thumbnail of the photo the desktop stage shows. Lazy: the
-                  card is display:none on desktop, so these never load there,
-                  and on a phone only the cards scrolled near are fetched. */}
-              <div className="tl-card glass" aria-hidden="true">
-                <div className="tl-card-photo">
-                  <img src={ev.photo} alt="" loading="lazy" decoding="async" draggable={false} onError={retryImage} />
+            <Fragment key={idx}>
+              {/* Venue heading (vertical layout only; hidden on desktop). Hidden
+                  from screen readers: each event's label already names its venue. */}
+              {startsPhase(idx) && (
+                <div
+                  className={`tl-phase tl-phase--${ev.phase}${idx === 0 ? ' tl-phase--first' : ''}`}
+                  style={{ '--i': idx }}
+                  aria-hidden="true"
+                >
+                  <span className="tl-phase-pin"><Pin /></span>
+                  <div className="tl-phase-text">
+                    <span className="tl-phase-label">{PHASES[ev.phase].label}</span>
+                    <p className="tl-phase-venue">{PHASES[ev.phase].venue}</p>
+                  </div>
                 </div>
-                <div className="tl-card-body">
-                  <span className="tl-card-phase">{ev.phase === 'ceremony' ? 'Ceremony' : 'Reception'}</span>
-                  <p className="tl-card-time">{timeText(idx)}</p>
-                  <p className="tl-card-venue">{ev.venue}</p>
-                  <p className="tl-card-desc">{ev.desc}</p>
+              )}
+              <article
+                className={`tl-node tl-node--${ev.phase}${activeIdx === idx ? ' is-active' : ''}${pinned === idx ? ' is-pinned' : ''}`}
+                style={{ '--i': idx }}
+                data-idx={idx} /* read back by the scroll hit test above */
+                role="listitem"
+                tabIndex={0}
+                aria-label={`${timeText(idx, ' to ')}, ${ev.title}, ${ev.venue}. ${ev.desc}`}
+                onMouseEnter={() => enter(idx)}
+                onMouseLeave={() => setHovered(null)}
+                onFocus={() => enter(idx)}
+                onBlur={() => setHovered(null)}
+                onClick={() => toggle(idx)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    toggle(idx)
+                  }
+                }}
+              >
+                <span className="tl-marker" aria-hidden="true"><Icon name={ev.icon} /></span>
+
+                <div className="tl-base">
+                  <span className="tl-time">{ev.time ?? TBA}</span>
+                  {/* Desktop only: two block lines under the circle. The vertical
+                      layout hides it and shows the title in the card instead. */}
+                  <span className="tl-title">
+                    {titleLines(ev.title).map((line, i) => (
+                      <Fragment key={i}>{i > 0 && ' '}<span className="tl-title-line">{line}</span></Fragment>
+                    ))}
+                  </span>
                 </div>
-              </div>
-            </article>
+
+                {/* Inline detail — shown in the mobile/vertical layout only, with
+                    a thumbnail of the photo the desktop stage shows. Lazy: the
+                    card is display:none on desktop, so these never load there,
+                    and on a phone only the cards scrolled near are fetched. */}
+                <div className="tl-card glass" aria-hidden="true">
+                  <div className="tl-card-photo">
+                    <img src={ev.photo} alt="" loading="lazy" decoding="async" draggable={false} onError={retryImage} />
+                  </div>
+                  <div className="tl-card-body">
+                    <p className="tl-card-title">{ev.title}</p>
+                    <p className="tl-card-desc">{ev.desc}</p>
+                  </div>
+                </div>
+              </article>
+            </Fragment>
           ))}
         </div>
 

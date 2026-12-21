@@ -234,10 +234,12 @@
   display: flex;
 }
 .party-photo {
+  /* this circle's own diameter - the badge on it scales from this */
+  --circle: var(--party-photo-size);
   position: relative;
   margin: 0;
-  width: var(--party-photo-size);
-  height: var(--party-photo-size);
+  width: var(--circle);
+  height: var(--circle);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -268,10 +270,7 @@
    pair spans 1.72 circles, the width the old overlapped pair took, and the
    blurb beside it keeps its room (2 x 0.83 + 0.06 = 1.72). */
 .party-photos--pair { gap: calc(var(--party-photo-size) * 0.06); }
-.party-photos--pair .party-photo {
-  width: calc(var(--party-photo-size) * 0.83);
-  height: calc(var(--party-photo-size) * 0.83);
-}
+.party-photos--pair .party-photo { --circle: calc(var(--party-photo-size) * 0.83); }
 
 /* lead photo gets an accent ring — another small accent, no size change */
 .party-person--lead .party-photo {
@@ -279,13 +278,18 @@
 }
 
 /* role badge (crown, flower, ring, shield) tucked on the bottom-right of its
-   circle - the .party-photo it sits inside */
+   circle - the .party-photo it sits inside. Sized as a share of that circle
+   rather than fixed: a fixed 28px covered nearly half of a pair's ~61px
+   circles on phones. 28px is the cap, so a single circle on a desktop keeps
+   the size it always had; the smaller circles (pairs, phones) get a smaller
+   badge, down to 20px. */
 .party-badge {
+  --badge: clamp(20px, calc(var(--circle) * 0.32), 28px);
   position: absolute;
   right: -4px;
   bottom: -4px;
-  width: 28px;
-  height: 28px;
+  width: var(--badge);
+  height: var(--badge);
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -295,7 +299,7 @@
   box-shadow: 0 6px 14px -6px rgba(var(--party-glow-rgb), 0.7);
   z-index: 3;
 }
-.party-badge svg { width: 15px; height: 15px; }
+.party-badge svg { width: calc(var(--badge) * 0.54); height: calc(var(--badge) * 0.54); }
 
 /* ---------------- Card text ---------------- */
 .party-person-body {

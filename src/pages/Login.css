@@ -394,10 +394,17 @@
     login-alert-in 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both,
     login-alert-wiggle 520ms var(--ease-in-out) 600ms forwards;
 }
+/* The not-open-yet reply is the one most guests will see before December 25,
+   so it's a size up from the error pills. */
 .login-alert--info {
+  gap: 14px;
+  padding: 13px 32px 13px 13px;
+  font-size: 18px;
   background: var(--accent);
   box-shadow: 0 22px 46px -16px rgba(21, 50, 74, 0.7), 0 6px 14px -6px rgba(21, 50, 74, 0.25);
 }
+.login-alert--info .login-alert-icon { width: 44px; height: 44px; }
+.login-alert--info .login-alert-icon svg { width: 23px; height: 23px; }
 .login-alert-icon {
   flex: none;
   display: grid;
@@ -700,6 +707,9 @@
   .login--locked { --login-notice: 44px; } /* 34px + the form's 10px gap */
   /* a touch smaller, so the longer messages wrap to two lines, not three */
   .login-alert { top: 14px; font-size: 14px; padding-right: 20px; }
+  .login-alert--info { gap: 12px; padding: 11px 24px 11px 11px; font-size: 16px; }
+  .login-alert--info .login-alert-icon { width: 40px; height: 40px; }
+  .login-alert--info .login-alert-icon svg { width: 21px; height: 21px; }
 }
 
 /* Short / landscape screens (e.g. a phone turned sideways): compress the

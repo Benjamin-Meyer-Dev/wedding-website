@@ -14,6 +14,28 @@
      loads after this file and would re-apply --glass-border, hiding this.
      Subtle on the powder-blue canvas, clearly visible on white. PC + mobile. */
   --topbar-border: rgba(74, 81, 97, 0.45);
+  /* The open/close choreography: see .topbar-inner's transition, the
+     .topbar.is-open .topbar-inner rule and .topbar-drawer. The bar's bottom
+     corners square off (open) and round back (close) behind the panel's
+     tucked-in top (--drawer-tuck), timed so the menu's corners stay round
+     throughout. Motion.css retunes all of these for the lite tier, whose
+     panel fades rather than slides, so its corners visibly morph instead. */
+  --drawer-tuck: 22px; /* = the mobile bar's corner radius */
+  /* While the corners change behind the panel, the bar's own outline shows as
+     a faint curl inside it, so they change as late (closing) or as early
+     (opening) and as quickly as hiding behind the panel allows: they must be
+     round again by the time the panel's last 22px slide up under the bar
+     (~120ms into a close), and can't square off until its top fills them
+     (~25ms into an open). */
+  --open-corner-wait: 25ms;
+  --open-corner-dur: 80ms;
+  --open-corner-ease: var(--ease-out);
+  --open-edge-dur: 40ms;
+  --close-corner-wait: 85ms;
+  --close-corner-dur: 45ms;
+  --close-corner-ease: var(--ease-in-out);
+  --close-edge-wait: 100ms;
+  --close-edge-dur: 50ms;
 }
 
 /* Movement only: the fade is page-fade, beside it (see --ease-fade). */
@@ -38,20 +60,25 @@
      transform breaks the clip) and poked grey square corners past the pill.
      Dropping it removes that artifact and the per-frame blur cost. */
   box-shadow: var(--glass-shadow);
-  /* Closing: round the corners back DURING the drawer collapse, still weighted
-     late so there's no pinched waist at the joint — but with the lateness in
-     the CURVE rather than a delay. A `140ms delay + ease-in` held the corners
-     perfectly square and then started them from a dead stop, and that
-     stop-then-go onset is what made the rounding look like it lumped in.
-     Running the drawer's full duration (--dur-base) on a curve that is almost
-     flat at the start reaches the same place with no discontinuity: both
-     control points sit at y=0/y=1, so it eases into motion AND eases to a
-     halt. Barely any of the 22px radius is back by the time the panel is
-     three-quarters collapsed, so the joint is never seen half-rounded, and it
-     lands with the collapse. */
-  transition: border-bottom-left-radius var(--dur-base) cubic-bezier(.95, 0, .5, 1),
-              border-bottom-right-radius var(--dur-base) cubic-bezier(.95, 0, .5, 1),
-              border-bottom-color var(--dur-base) cubic-bezier(.95, 0, .5, 1);
+  /* Closing. The panel's top is tucked up behind the bar (see .topbar-drawer),
+     so while any of it shows, its white fills the bar's corners and the shape
+     you see is just the panel's own rounded bottom. The corners can round
+     back early and unseen (--close-corner-wait), and are fully round by the
+     time the panel's last 22px slide up - so its rounded bottom rises straight
+     into the bar's and the menu's corners are never square on the way. (With
+     the panel hanging below the bar instead, they had to wait for it to go,
+     and the shape went round-square-round: the panel's rounded bottom read as
+     the bar rounding, then it vanished and the bar rounded for real.) The
+     hairline along the bar's bottom comes back only as the two meet
+     (--close-edge-wait), or it would cross the panel. Opening is the mirror:
+     .topbar.is-open .topbar-inner below. The bottom border itself (dropped
+     while open, see the mobile .topbar.is-open .topbar-inner rule) comes back
+     the moment the corners start to round, while they're still hidden. */
+  transition: border-bottom-left-radius var(--close-corner-dur) var(--close-corner-ease) var(--close-corner-wait),
+              border-bottom-right-radius var(--close-corner-dur) var(--close-corner-ease) var(--close-corner-wait),
+              border-bottom-color var(--close-edge-dur) linear var(--close-edge-wait),
+              border-bottom-width 0s linear var(--close-corner-wait),
+              padding-bottom 0s linear var(--close-corner-wait);
 }
 
 .topbar-monogram {
@@ -69,8 +96,9 @@
   font-size: 20px;
   letter-spacing: 0.04em;
   /* Playfair's capitals sit low in their line box, so the grid's centring left
-     E & B ~1.5px below the page links' caps. Nudge up by a font-relative amount
-     so it stays optically centred at the mobile size too. */
+     E & B ~1.5px below the page links' caps. Nudge up by a font-relative amount.
+     (Measured right at this 20px size only: the mobile bar centres the letters
+     another way, see the max-width: 1200px block.) */
   position: relative;
   top: -0.075em;
   cursor: pointer;
@@ -256,12 +284,17 @@
 .topbar.is-open .topbar-burger span:nth-child(2) { opacity: 0; }
 .topbar.is-open .topbar-burger span:nth-child(3) { transform: translateX(-50%) translateY(-5px) rotate(-45deg); }
 
-/* Connected drawer: attaches flush to the bar's bottom edge; the bar's bottom
-   corners square off while it's open (snapped, never animated — see the
-   .topbar-inner transition note). */
+/* Connected drawer: attaches to the bar's bottom edge; the bar's bottom corners
+   square off while it's open (see the .topbar-inner transition note). Its top
+   --drawer-tuck is tucked up behind the bar (which paints over it, being
+   z-index 1), padded so the links still start just below the bar. That hidden
+   strip is what fills the bar's corners while they square off and round back,
+   so the menu reads as the pill stretching down into a card and shrinking back
+   with its corners round the whole way. The same --dur-base and curve both
+   ways; nothing needs to wait for anything. */
 .topbar-drawer {
   position: absolute;
-  top: calc(100% - 1px);
+  top: calc(100% - 1px - var(--drawer-tuck));
   left: 0;
   right: 0;
   width: 100%;
@@ -273,12 +306,6 @@
 .topbar.is-open .topbar-drawer {
   grid-template-rows: 1fr;
   pointer-events: auto;
-  /* Same --dur-base as the close, so the menu takes exactly as long to open as
-     it does to shut. Only the CURVE differs: a gentle start (vs the fast-launch
-     ease-out used for closing) means the panel barely emerges at first,
-     still giving the corner tween below time to square off before the joint
-     is exposed. */
-  transition: grid-template-rows var(--dur-base) cubic-bezier(.45, 0, .2, 1);
 }
 .topbar-drawer-track {
   min-height: 0;
@@ -287,19 +314,28 @@
      height animation, and a square clip left grey shadow notches poking past
      the menu's rounded corners. */
   border-radius: 0 0 22px 22px;
+  /* The panel's outline lives here, on the box that moves, rather than on the
+     panel inside it: there, the bottom edge was clipped away for the whole
+     open and close, so the moving edge had no hairline. */
+  border: 1px solid var(--topbar-border);
+  border-top: 0;
+  /* White under that border, as the bar has under its own (a background runs
+     beneath the border). Without it the translucent grey hairline sat on the
+     powder-blue page and read darker and bluer than the bar's, so the outline
+     changed colour where the panel meets the bar. */
+  background: var(--glass-bg);
 }
 .topbar-drawer-inner {
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 6px;
+  padding-top: calc(6px + var(--drawer-tuck));
   background: var(--glass-bg);
-  border: 1px solid var(--topbar-border);
-  border-top: 0;
-  border-radius: 0 0 22px 22px;
+  border-radius: 0 0 21px 21px; /* the track's 22px, inside its 1px border */
   /* No box-shadow: the track's overflow:hidden clipped it into grey corner
-     notches, and it added no real depth. The blue border defines the panel;
-     the pill above still carries the elevation shadow. */
+     notches, and it added no real depth. The track's border defines the
+     panel; the pill above still carries the elevation shadow. */
 
   /* Nine links run ~360px tall, which is taller than a landscape phone's whole
      screen. `.app` is overflow:hidden, so anything past the bottom edge was
@@ -310,15 +346,15 @@
      which is exactly the case where the cap has to be tight.
      NOTE: the drawer is exempted from NavBar's scroll lock, or this scrolls
      nowhere on touch — see the `block` handler in NavBar.jsx. */
-  max-height: calc(100vh - var(--nav-top) - var(--topbar-h, 58px) - 14px);
-  max-height: calc(100dvh - var(--nav-top) - var(--topbar-h, 58px) - 14px);
+  max-height: calc(100vh - var(--nav-top) - var(--topbar-h, 58px) - 14px + var(--drawer-tuck));
+  max-height: calc(100dvh - var(--nav-top) - var(--topbar-h, 58px) - 14px + var(--drawer-tuck));
   overflow-y: auto;
   overscroll-behavior: contain; /* the page behind is frozen; don't chain to it */
 }
 .topbar-drawer-inner::-webkit-scrollbar { width: 5px; }
 /* Keep the track clear of the panel's 22px rounded bottom corner, which was
-   clipping the end of the scrollbar. */
-.topbar-drawer-inner::-webkit-scrollbar-track { margin: 6px 0 20px; }
+   clipping the end of the scrollbar, and of the strip tucked behind the bar. */
+.topbar-drawer-inner::-webkit-scrollbar-track { margin: calc(6px + var(--drawer-tuck)) 0 20px; }
 /* Global.css sets `scrollbar-width: thin` on :root and it inherits. Chromium
    lets those standard properties override the ::-webkit-scrollbar styles, so
    the drawer got the native Windows scrollbar, arrow buttons and all. Reset
@@ -331,12 +367,17 @@
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
   border-bottom-color: transparent;
-  /* Opening: square off fast-and-early (mirror of the late-weighted close) —
-     mostly done within ~80ms, while the slow-starting panel above has barely
-     any height, so the joint is never seen half-rounded. */
-  transition: border-bottom-left-radius 160ms var(--ease-out),
-              border-bottom-right-radius 160ms var(--ease-out),
-              border-bottom-color 120ms var(--ease-out);
+  /* Opening, the mirror of the close: the panel's rounded bottom comes out
+     from under the bar at once, so its tucked-in top is filling the bar's
+     corners almost straight away and they square off behind it, unseen
+     (--open-corner-wait). The bar's bottom hairline goes first, before it
+     can cross the panel; the border itself drops out once the corners are
+     square. */
+  transition: border-bottom-left-radius var(--open-corner-dur) var(--open-corner-ease) var(--open-corner-wait),
+              border-bottom-right-radius var(--open-corner-dur) var(--open-corner-ease) var(--open-corner-wait),
+              border-bottom-color var(--open-edge-dur) var(--open-corner-ease),
+              border-bottom-width 0s linear calc(var(--open-corner-wait) + var(--open-corner-dur)),
+              padding-bottom 0s linear calc(var(--open-corner-wait) + var(--open-corner-dur));
 }
 
 /* While the viewport is actively resizing, kill the corner swap so crossing
@@ -472,7 +513,21 @@
 @media (max-width: 1200px) {
   .topbar { width: min(94%, 920px); } /* top comes from --nav-top (global.css) */
   .topbar-inner { padding: 4px 14px 4px 10px; grid-template-columns: 1fr auto; border-radius: 22px; }
-  .topbar-monogram { font-size: 15px; padding: 2px 4px; height: auto; line-height: 1; }
+  /* The desktop nudge (top: -0.075em) left E & B 1-1.5px above the bar's
+     centre here on 1x-1.5x screens. At 15px the browser rounds the font's
+     ascent and descent to whole pixels, so an em-based nudge stops matching,
+     and with line-height: 1 the baseline sat on a half pixel that rounded
+     upward. Where text-box trimming is supported, each letter's box is cut to
+     cap height and baseline, so centring the button centres the capitals at
+     every pixel density, no nudge needed; the 4px padding keeps the tap
+     target the ~19px it was. Elsewhere (Firefox), line-height: normal puts
+     the baseline on a whole pixel and a nudge measured at this size centres
+     them. */
+  .topbar-monogram { font-size: 15px; padding: 2px 4px; height: auto; line-height: normal; top: -0.046em; }
+  @supports (text-box: trim-both cap alphabetic) {
+    .topbar-monogram { top: 0; padding: 4px; }
+    .topbar-monogram > span { text-box: trim-both cap alphabetic; }
+  }
   .topbar-nav { display: none; }
   /* current page, centred between the monogram and the burger */
   .topbar-current {
@@ -502,8 +557,15 @@
   .topbar-burger span:nth-child(1) { top: 11px; }
   .topbar-burger span:nth-child(2) { top: 16px; }
   .topbar-burger span:nth-child(3) { top: 21px; }
+  /* Open, the bar drops its (transparent) bottom border rather than keeping
+     it. Kept, each bottom corner pixel was shared between the grey side
+     border and the clear bottom one, so it drew half-grey: a pale notch that
+     broke the outline right where it runs on into the panel's. Gone, the
+     sides run straight down into the panel's. The padding takes back the 1px
+     so the bar's height (and --topbar-h) doesn't change. */
+  .topbar.is-open .topbar-inner { border-bottom-width: 0; padding-bottom: 5px; }
   .topbar-drawer { display: grid; }
-  .topbar-drawer-inner { padding: 4px; }
+  .topbar-drawer-inner { padding: 4px; padding-top: calc(4px + var(--drawer-tuck)); }
   .topbar-drawer-link { padding: 11px 16px; font-size: 12px; letter-spacing: 0.2em; }
 }
 /* Short screens (a phone in landscape, a zoomed-in window): tighten the rows so

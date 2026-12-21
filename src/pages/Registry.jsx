@@ -29,7 +29,7 @@ const REGISTRIES = [
     label: 'Amazon',
     name: 'For Our First Home',
     note: 'Home and kitchen pieces for our first place together.',
-    url: null,
+    url: 'https://www.amazon.ca/wedding/guest-view/3O2BRVDRTY165',
     cta: 'View Registry',
     image: amazonLogo,
     imageBg: '#ae947d',
@@ -49,19 +49,16 @@ const REGISTRIES = [
   },
 ]
 
-// The whole card is the link, so a tap anywhere on it opens the registry.
-// Without a url it renders as a plain block with the "coming soon" state.
+// Only the button is the link; the rest of the card is plain content. Without
+// a url the button is a greyed "coming soon" label instead.
 function RegistryCard({ registry: r, i }) {
   const { Icon } = r
   const live = Boolean(r.url)
-  const Tag = live ? 'a' : 'div'
-  const linkProps = live ? { href: r.url, target: '_blank', rel: 'noopener noreferrer' } : {}
 
   return (
-    <Tag
+    <div
       className={`reg-card glass rev-fade${live ? '' : ' is-pending'}`}
       style={{ '--rd': `${160 + i * 90}ms` }}
-      {...linkProps}
     >
       <div
         className={`reg-card-art tone-${i % 3}`}
@@ -81,10 +78,10 @@ function RegistryCard({ registry: r, i }) {
         {r.note && <p className="reg-card-note">{r.note}</p>}
         <div className="reg-card-foot">
           {live ? (
-            <span className="reg-card-cta">
+            <a className="reg-card-cta" href={r.url} target="_blank" rel="noopener noreferrer">
               {r.cta} <ArrowUpRight aria-hidden="true" />
               <span className="reg-sr">(opens in a new tab)</span>
-            </span>
+            </a>
           ) : (
             <span className="reg-card-cta reg-card-cta--pending">
               <Clock aria-hidden="true" /> Coming Soon
@@ -92,7 +89,7 @@ function RegistryCard({ registry: r, i }) {
           )}
         </div>
       </div>
-    </Tag>
+    </div>
   )
 }
 

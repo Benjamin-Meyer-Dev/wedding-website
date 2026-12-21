@@ -23,7 +23,7 @@ const VENUES = [
     name: 'Rebel Creek Golf Club',
     short: 'Rebel Creek',
     address: '1517 Snyder’s Rd W, Petersburg, ON N0B 2H0',
-    time: '4:30 PM',
+    time: 'Stay Tuned', // TODO(couple): reception start time, once it's set
   },
 ]
 

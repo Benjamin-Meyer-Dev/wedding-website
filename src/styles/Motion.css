@@ -123,8 +123,28 @@ html[data-motion='lite'] .topbar.is-open .topbar-drawer {
   visibility: visible;
   opacity: 1;
   transform: none;
-  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out),
+  /* waits for the bar's corners to square off (--drawer-wait, below) */
+  transition: opacity var(--dur-fast) var(--ease-out) var(--drawer-wait),
+              transform var(--dur-fast) var(--ease-out) var(--drawer-wait),
               visibility 0s;
+}
+/* This panel fades where it stands rather than sliding out of the bar, so the
+   full tier's trick of hiding the corners behind it doesn't apply: here they
+   visibly morph instead (see Navbar.css for the variables). Opening, they
+   square off on an even curve before the fade starts. Closing, they round
+   back almost at once, overlapping the fade, on a gentle sine curve, with the
+   bar's bottom hairline returning alongside. */
+html[data-motion='lite'] .topbar {
+  --drawer-wait: 100ms;
+  --open-corner-wait: 0ms;
+  --open-corner-dur: 180ms;
+  --open-corner-ease: var(--ease-in-out);
+  --open-edge-dur: 180ms;
+  --close-corner-wait: 40ms;
+  --close-corner-dur: 280ms;
+  --close-corner-ease: cubic-bezier(.37, 0, .63, 1);
+  --close-edge-wait: 40ms;
+  --close-edge-dur: 280ms;
 }
 html[data-motion='lite'] .rsvp-extras,
 html[data-motion='lite'] .rsvp-extras.is-open {

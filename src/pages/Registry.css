@@ -77,7 +77,7 @@
 }
 
 .reg-card {
-  position: relative;  /* holds the hover-shadow layer below */
+  position: relative;  /* holds the screen-reader note (.reg-sr) */
   width: 100%;
   max-width: 400px;    /* a lone column (just above phone widths) stays card-sized */
   justify-self: center;
@@ -87,25 +87,10 @@
   grid-template-rows: subgrid;
   row-gap: 0;
   border-radius: 22px;
-  color: inherit;
-  text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
+  /* Hover floats the card up, as on the FAQ cards: the same distance, clock
+     and curve, and nothing else (no ring, no shadow). */
   transition: transform var(--dur-base) var(--ease-out);
 }
-/* The deep hover shadow is pre-painted on its own layer and only cross-fades,
-   as on the travel cards: transitioning box-shadow itself re-rasterises the
-   large blur on every frame. */
-.reg-card::after {
-  content: '';
-  position: absolute;
-  inset: -1px;  /* out to the border box, past the .glass 1px border */
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: 0 44px 84px -34px rgba(58, 111, 149, 0.55);
-  opacity: 0;
-  transition: opacity var(--dur-base) var(--ease-out);
-}
-.reg-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
 /* ---- art (top of card): a photo, or a tinted panel with the icon ---- */
 .reg-card-art {
@@ -131,17 +116,12 @@
   width: 84px;
   height: 84px;
   color: rgba(255, 255, 255, 0.92);
-  /* hover-off: a slow, even settle (the hover-on leg is quicker, below) */
-  transition: transform var(--dur-release) var(--ease-release);
 }
-/* The photo is its own layer so the hover zoom is a compositor-only transform
-   on it; .reg-card-art's overflow:hidden clips the zoomed edges. */
 .reg-card-photo {
   position: absolute;
   inset: 0;
   background-size: cover;
   background-position: center;
-  transition: transform var(--dur-release) var(--ease-release);
 }
 /* A logo (a registry with `imageBg`) is shown whole rather than cropped: the
    panel is wide on desktop but a narrow, tall thumbnail on phones, where
@@ -164,7 +144,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 5px;
-  padding: 24px 28px 26px;
+  padding: 24px 28px 18px;
 }
 /* Sizes come from the shared tokens in App.css. */
 .reg-card-label {
@@ -194,11 +174,13 @@
 /* margin-top:auto pins the button to the bottom of the card, so cards whose
    notes run to different lengths still line their buttons up; the padding is
    the minimum gap above it. */
-.reg-card-foot { margin-top: auto; padding-top: 14px; }
+.reg-card-foot { margin-top: auto; padding-top: 8px; }
 
-/* Looks like a button, but the whole card is the link. */
+/* The card's only link (the rest of the card isn't clickable). */
 .reg-card-cta {
   display: inline-flex;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
   align-items: center;
   gap: 7px;
   padding: 10px 18px;
@@ -211,9 +193,9 @@
   letter-spacing: var(--button-track);
   text-transform: uppercase;
   white-space: nowrap;   /* a two-line pill reads as broken, even on a 320px phone */
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
-              box-shadow var(--dur-fast) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
+.reg-card-cta:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .reg-card-cta svg {
   width: var(--icon-inline);
   height: var(--icon-inline);
@@ -240,31 +222,16 @@
 }
 
 /* Pointer-only, so a tap on a phone doesn't leave the card stuck lifted.
-   For now the "coming soon" cards lift too, so the page feels finished before
-   the links are in. Their button only warms up rather than turning into the
-   dark link button, so it doesn't promise a link that isn't there yet. To keep
-   placeholders still again, put [href] back on the first four selectors. */
+   The card floats on hover; the button, being the link, answers only to its
+   own hover. For now the "coming soon" cards float too, so the page feels
+   finished before the links are in; their greyed button stays still, as it
+   isn't a link. To keep placeholders still as well, add :not(.is-pending) to
+   the first selector. */
 @media (hover: hover) {
-  .reg-card:hover { transform: translateY(-8px); }
-  .reg-card:hover::after { opacity: 1; }
-  .reg-card:hover .reg-card-photo {
-    transform: scale(1.05);
-    transition: transform var(--dur-slow) var(--ease-out);
-  }
-  .reg-card:hover .reg-card-art-icon {
-    transform: scale(1.08) rotate(-4deg);
-    transition: transform var(--dur-base) var(--ease-out);
-  }
-  .reg-card.is-pending:hover .reg-card-cta--pending {
-    background: rgba(58, 111, 149, 0.16);
-    color: var(--accent-deep);
-  }
-  .reg-card[href]:hover .reg-card-cta {
-    background: var(--accent-deep);
-    box-shadow: 0 14px 28px -10px rgba(21, 50, 74, 0.55);
-  }
+  .reg-card:hover { transform: translateY(-6px); }
+  .reg-card-cta[href]:hover { background: var(--accent-deep); }
   /* the arrow leads the way out (quick engage, slow settle) */
-  .reg-card[href]:hover .reg-card-cta svg {
+  .reg-card-cta[href]:hover svg {
     transform: translate(2px, -2px);
     transition: transform var(--dur-fast) var(--ease-out);
   }
@@ -286,7 +253,7 @@
 @media (max-width: 1200px) {
   .registry-inner { --reg-side: 18px; --stack-gap: 24px; }
   .reg-cards { --reg-gap: 18px; --reg-art-h: 190px; }
-  .reg-card-body { padding: 20px 22px 22px; }
+  .reg-card-body { padding: 20px 22px 16px; }
 }
 @media (max-width: 640px) {
   .reg-foot { font-size: 12px; }
@@ -332,9 +299,9 @@
     border-radius: 18px 0 0 18px;
   }
   .reg-card-art-icon { width: 40px; height: 40px; }
-  .reg-card-body { min-width: 0; gap: 3px; padding: 16px 18px 18px; }
+  .reg-card-body { min-width: 0; gap: 3px; padding: 16px 18px 14px; }
   .reg-card-note { margin-top: 3px; }
-  .reg-card-foot { padding-top: 12px; }
+  .reg-card-foot { padding-top: 8px; }
 }
 
 /* The narrowest phones (320-380px): a slimmer thumbnail hands the details
@@ -342,7 +309,7 @@
 @media (max-width: 380px) {
   .reg-card-art { flex-basis: 76px; }
   .reg-card-art-icon { width: 32px; height: 32px; }
-  .reg-card-body { padding: 14px 14px 16px; }
+  .reg-card-body { padding: 14px 14px 12px; }
 }
 
 /* Short phones (most of them, once the browser's own bars are on screen): the
@@ -353,9 +320,9 @@
                 or ((width < 320px) and (height <= 820px)) {
   .registry-inner { --stack-gap: 16px; --page-head-gap: 16px; }
   .reg-card-art { flex-basis: 76px; }
-  .reg-card-body { padding: 12px 14px 14px; }
+  .reg-card-body { padding: 12px 14px 10px; }
   .reg-card-name { font-size: 21px; }
-  .reg-card-foot { padding-top: 8px; }
+  .reg-card-foot { padding-top: 6px; }
   .reg-card-cta { padding: 8px 16px; }
 }
 @container registry ((width <= 380px) and (height <= 760px))

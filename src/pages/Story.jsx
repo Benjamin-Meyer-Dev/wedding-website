@@ -40,7 +40,6 @@ const photoSrcSet = (name, fullW) => {
 // still works - it just lays out the old way, once it has loaded.
 const PHOTO_SIZES = {
   'First Met': [750, 578],
-  'Started Dating': [1200, 1600],
   'Prom': [750, 497],
   'Helicopter Ride': [1080, 720],
   'Mexico': [1600, 1066],
@@ -53,25 +52,23 @@ const PHOTO_SIZES = {
   'Wedding': [1068, 1600],
 }
 
-// One entry per year, 2016 through 2027. Each milestone shows its date and its
-// one-line `text`. `title` isn't shown on the page: it names the milestone's
-// photo (unless the entry gives a different file name as `file`) and is the
-// photo's alt text.
+// One entry per year, 2017 through 2027. Each milestone shows its date with its
+// small `title` beside it, then its one-line `text` below. The `title` is the
+// photo's alt text too. `file` names the milestone's photo in src/assets.
 const STORY = [
-  { date: '2016', title: 'First Met', text: 'Where it all started.', photo: photo('First Met') },
-  { date: '2017', title: 'Started Dating', text: 'And just like that, it was us.', photo: photo('Started Dating') },
-  { date: '2018', title: 'Prom', text: 'A night to remember.', photo: photo('Prom') },
-  { date: '2019', title: 'Helicopter Ride', text: 'Taking life to new heights.', photo: photo('Helicopter Ride') },
-  { date: '2020', title: 'Mexico', text: 'Our first big adventure.', photo: photo('Mexico') },
-  { date: '2021', title: 'Uncle and Aunt', text: 'Promoted to Auntie & Uncle.', file: 'Uncle And Aunt', photo: photo('Uncle And Aunt') },
-  { date: '2022', title: 'Egypt', text: 'A whole new world to explore.', photo: photo('Egypt') },
-  { date: '2023', title: 'Alberta', text: 'Making memories out west.', photo: photo('Alberta') },
-  { date: '2024', title: 'Disney', text: 'A little bit of magic.', photo: photo('Disney') },
-  { date: '2025', title: 'Proposal', text: 'The easiest yes.', photo: photo('Proposal') },
-  { date: '2026', title: 'Stag & Doe', text: 'One last party before the big day.', photo: photo('Stag & Doe') },
+  { date: '2017', title: 'First photo together', text: 'And just like that, it was us.', file: 'First Met' },
+  { date: '2018', title: "Biz's Prom", text: 'A night to remember.', file: 'Prom' },
+  { date: '2019', title: 'Celebrating our two-year anniversary', text: 'Taking life to new heights.', file: 'Helicopter Ride' },
+  { date: '2020', title: 'Mexico, our first trip abroad', text: 'Our first big adventure.', file: 'Mexico' },
+  { date: '2021', title: 'Kathleen, our first niece, joins the family', text: 'Promoted to Auntie & Uncle.', file: 'Uncle And Aunt' },
+  { date: '2022', title: 'An unforgettable trip to Egypt', text: 'A whole new world to explore.', file: 'Egypt' },
+  { date: '2023', title: 'A not-so-relaxing vacation in Alberta', text: 'Making memories out west.', file: 'Alberta' },
+  { date: '2024', title: 'Disney with our chosen family', text: 'A little bit of magic.', file: 'Disney' },
+  { date: '2025', title: 'Finally… the proposal', text: 'The easiest yes.', file: 'Proposal' },
+  { date: '2026', title: 'The best Stag and Doe we could have asked for', text: 'One last party before the big day.', file: 'Stag & Doe' },
   // An engagement photo stands in until there's one from the day: replace
   // Wedding.jpeg (and Wedding-sm.jpeg, and its size above) to swap it.
-  { date: '2027', title: 'Wedding', text: 'The beginning of forever.', photo: photo('Wedding') },
+  { date: '2027', title: 'We finally get to say I do', text: 'The beginning of forever.', file: 'Wedding' },
 ]
 
 // The collage at the foot of the page is whatever sits in src/assets/gallery -
@@ -1009,9 +1006,9 @@ export default function Story() {
 
         <div className="story-timeline">
           {STORY.map((s, i) => {
-            const file = s.file ?? s.title
-            const size = PHOTO_SIZES[file]
-            const shown = s.photo && !failed.has(i)
+            const src = photo(s.file)
+            const size = PHOTO_SIZES[s.file]
+            const shown = src && !failed.has(i)
             return (
             <article
               className={`story-item${i % 2 ? ' story-item--right' : ''} rev-fade`}
@@ -1029,8 +1026,8 @@ export default function Story() {
                     page order, and are there by the time they're scrolled to. */}
                 {shown
                   ? <img
-                      src={s.photo}
-                      srcSet={photoSrcSet(file, size?.[0])}
+                      src={src}
+                      srcSet={photoSrcSet(s.file, size?.[0])}
                       sizes={PHOTO_DISPLAY_WIDTHS}
                       alt={s.title || s.date}
                       decoding="async"
@@ -1042,9 +1039,16 @@ export default function Story() {
                   : <Camera aria-hidden="true" />}
               </figure>
               <div className="story-content">
-                {/* The dot rides inside the date so it sits level with it,
-                    wherever the text block lands (see .story-dot). */}
-                <span className="story-date"><span className="story-dot" aria-hidden="true" />{s.date}</span>
+                {/* The dot rides inside the year so it sits level with it,
+                    wherever the text block lands and however the title beside
+                    it wraps (see .story-dot). */}
+                <span className="story-date">
+                  <span className="story-year"><span className="story-dot" aria-hidden="true" />{s.date}</span>
+                  {s.title && <>
+                    <span className="story-sep" aria-hidden="true">·</span>
+                    <span className="story-title">{s.title}</span>
+                  </>}
+                </span>
                 {s.text && <p className="story-text">{s.text}</p>}
               </div>
             </article>

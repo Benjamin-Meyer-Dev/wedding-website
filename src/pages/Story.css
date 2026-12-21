@@ -114,13 +114,14 @@
 .story-item--right { direction: rtl; }
 .story-item--right > * { direction: ltr; }
 
-/* Every dot sits level with its date. It lives inside .story-date (Story.jsx),
-   so it is vertically centred on that line wherever the text block lands, and
-   reaches back across half the column gap to sit on the line. The date's edge
-   is the content column's edge on both sides: stretched full width when the
-   text is on the right, pushed to the right edge (flex-end) when it's on the
-   left. The sparkles above mark the line's ends, so no dot doubles as a cap. */
-.story-date { position: relative; }
+/* Every dot sits level with its year. It lives inside .story-year (Story.jsx),
+   so it is vertically centred on that line wherever the text block lands, even
+   when the title beside the year wraps, and reaches back across half the
+   column gap to sit on the line. The year is always the end of the date line
+   nearest the timeline (see .story-date), so its edge is the content column's
+   edge on both sides. The sparkles above mark the line's ends, so no dot
+   doubles as a cap. */
+.story-year { position: relative; flex: none; }
 .story-dot {
   position: absolute;
   top: 50%;
@@ -212,8 +213,15 @@
 /* Items with their text on the left of the line right-align it, so every
    milestone's text runs up against the timeline rather than the page edge. */
 .story-item--right .story-content { align-items: flex-end; text-align: right; }
-/* Sizes come from the shared tokens in App.css. */
+/* Sizes come from the shared tokens in App.css. The year with its small title
+   beside it: one row, the year hard against the timeline and the title running
+   away from it - so "2017 · Title" when the text is right of the line and
+   "Title · 2017" when it's left. A long title wraps within itself, and baseline
+   alignment keeps the year on its first line. */
 .story-date {
+  display: flex;
+  align-items: baseline;
+  column-gap: 10px;
   font-family: var(--font-ui);
   font-weight: var(--label-weight);
   font-size: var(--label-size);
@@ -221,6 +229,16 @@
   text-transform: uppercase;
   color: var(--accent);
   font-variant-numeric: lining-nums tabular-nums;
+}
+.story-item--right .story-date { flex-direction: row-reverse; }
+.story-sep { flex: none; letter-spacing: 0; color: var(--accent-soft); }
+/* The year's blue, but a lighter weight and tighter tracking, so the year
+   still leads and a longer title stays compact. */
+.story-title {
+  min-width: 0;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
 }
 /* Each milestone's one line, set in the display face at title size - it's the
    only text under the date, so it does the job a heading would. Looser leading
@@ -421,4 +439,5 @@
      enough that the column width is what limits the photo. */
   .story-photo { --story-photo-h: min(620px, 68vh); justify-content: flex-start; }
   .story-item--right .story-content { align-items: flex-start; text-align: left; }
+  .story-item--right .story-date { flex-direction: row; }
 }
