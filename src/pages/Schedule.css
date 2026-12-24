@@ -645,6 +645,12 @@ html[data-resizing] .timeline .tl-node .tl-marker { transition: none; }
 .tl-card-photo--arrive img { object-position: 60% 55%; }
 .stage-photo--car .stage-img,
 .tl-card-photo--car img { object-position: center 50%; }
+/* A portrait photo with its subject, the bottles on ice, in the lower half.
+   A short, wide panel (a laptop's stage, a tablet's card) shows only a band of
+   it, and the shared crop's band stopped at the bottles' necks. This one runs
+   from the lower glasses and flowers down to the labels. */
+.stage-photo--cocktail .stage-img,
+.tl-card-photo--cocktail img { object-position: center 66%; }
 /* Just the event's title and a line (the start time sits beside the circle,
    the venue heading above names the place), so the text is centred against
    the photo instead of hanging at the top. */

@@ -224,6 +224,8 @@
   letter-spacing: 0.005em;
   padding: 14px 16px;
   outline: none;
+  /* The text I-beam all but vanishes on the white box, so show the hand. */
+  cursor: pointer;
   text-shadow: 0 0 0 transparent;
   /* color / text-shadow are the password show/hide blur: half of --dur-base
      out, half back in, so the whole blur lasts as long as the eye's flip.
