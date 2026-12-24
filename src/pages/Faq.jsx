@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Shirt, Martini, Baby, Car, Clock, BedDouble, UserPlus, Bus } from 'lucide-react'
+import { Shirt, Martini, Baby, Car, Clock, BedDouble, UserPlus, Bus, Route } from 'lucide-react'
 import './Faq.css'
 
 // Every card in the deck is the same height: the height of the longest answer
-// (parking, today), or Faq.css's per-tier floor if that's taller. So a longer
+// (the shuttle, today), or Faq.css's per-tier floor if that's taller. So a longer
 // answer here grows the WHOLE deck rather than clipping - keep them short.
 // Ordered to follow the day: ceremony and who's invited, then the reception
 // and where to stay, then getting there and back to the hotel.
@@ -14,16 +14,17 @@ const FAQS = [
   { icon: 'plusOne', q: 'Can I bring a plus-one?', a: 'To help us keep things intimate, we’re only able to accommodate the guests named on your invitation. Thank you for understanding!' },
   { icon: 'bar', q: 'Will there be an open bar?', a: 'Yes! Cocktails, wine, and a full bar until last call at 12:30 AM.' },
   { icon: 'hotel', q: 'Is there a hotel block?', a: 'Yes! We have a hotel block at the Delta Hotels Waterloo. See the Travel page for the link.' },
-  { icon: 'parking', q: 'Is there parking, or should we arrange a ride?', a: 'Both the church and Rebel Creek have parking. Please make your own way to the reception, and don\'t leave your car at the church overnight. Your car can stay at Rebel Creek overnight while our shuttle takes you to the Delta Hotels Waterloo. See the Travel page for details.' },
+  { icon: 'route', q: 'How do I get to the reception?', a: 'Please make your own way to the reception. Rebel Creek is approximately a 20 min drive from the church. See the Travel page for directions.' },
+  { icon: 'parking', q: 'Is there parking?', a: 'Yes! Both the church and Rebel Creek have parking. You\'re welcome to leave your car at Rebel Creek overnight, but please don\'t leave it at the church.' },
   // TODO(couple): the shuttle's departure time and pickup spot are deliberately
   // left out rather than guessed — same rule as the blank hotel fields in
-  // Travel.jsx. Add them here (and to the Travel page, which has no shuttle
-  // section yet even though two answers point guests at it) once they're set.
-  { icon: 'shuttle', q: 'How do we get back to the hotel?', a: 'Our shuttle will run from Rebel Creek to the Delta Hotels Waterloo at the end of the night, leaving approximately every half hour. There\'s no need to rush off the dance floor. Just hop on whichever shuttle suits you when you\'re ready to call it a night.' },
+  // Travel.jsx. Add them here (and to the shuttle note on the Travel page's
+  // hotel card, HOTEL.note) once they're set.
+  { icon: 'shuttle', q: 'Is there a shuttle?', a: 'Yes! Shuttles will run from Rebel Creek to the Delta Hotels Waterloo at the end of the night, leaving approximately every half hour. Enjoy the dance floor, and hop on whenever you\'re ready to go.' },
 ]
 
 // One Lucide line icon per question topic.
-const ICONS = { wear: Shirt, bar: Martini, kids: Baby, parking: Car, time: Clock, hotel: BedDouble, plusOne: UserPlus, shuttle: Bus }
+const ICONS = { wear: Shirt, bar: Martini, kids: Baby, parking: Car, time: Clock, hotel: BedDouble, plusOne: UserPlus, shuttle: Bus, route: Route }
 
 function Icon({ name }) {
   const C = ICONS[name]

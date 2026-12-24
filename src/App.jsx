@@ -146,6 +146,8 @@ export default function App() {
 
   // The app shell. Its images are what the curtain and the loader wait on.
   const appRef = useRef(null)
+  // The page area, which the navbar makes inert while its mobile menu is open.
+  const mainRef = useRef(null)
 
   // The auth listener is registered once; read the live gate through a ref.
   const gateRef = useRef(gate)
@@ -383,8 +385,8 @@ export default function App() {
           <HouseholdProvider>
             {showApp && (
               <>
-                <MemoNavBar page={page} onNavigate={navigate} onSignOut={signOut} />
-                <main className="main">
+                <MemoNavBar page={page} mainRef={mainRef} onNavigate={navigate} onSignOut={signOut} />
+                <main className="main" ref={mainRef}>
                   {/* No fallback UI: a chunk that isn't ready yet simply leaves
                       the scene empty for a frame or two behind the curtain,
                       which is quieter than a spinner flashing in and out. */}

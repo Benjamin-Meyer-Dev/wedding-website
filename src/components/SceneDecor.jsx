@@ -1,10 +1,28 @@
 // Shared storybook decoration: drifting magnolia sprigs in the corners.
 // Purely decorative.
 
+// The pieces of a magnolia, each drawn from its base at 0,0 so it can be placed
+// anywhere on a branch. Shared with MagnoliaBranch.jsx, so the two always match.
+
+// open bloom: five broad petals around the magnolia's signature central cone
+export const Bloom = () => (
+  <>
+    <path d="M0 0 C-4 -11 -3 -19 0 -24 C3 -19 4 -11 0 0Z" />
+    <path d="M0 0 C-11 -5 -18 -11 -22 -16 C-15 -9 -8 -3 0 0Z" />
+    <path d="M0 0 C11 -5 18 -11 22 -16 C15 -9 8 -3 0 0Z" />
+    <path d="M0 0 C-9 4 -15 10 -18 16 C-10 12 -4 6 0 0Z" />
+    <path d="M0 0 C9 4 15 10 18 16 C10 12 4 6 0 0Z" />
+    <path d="M0 -7 C-3 -7 -3 1 0 1 C3 1 3 -7 0 -7Z" />
+  </>
+)
+// closed bud
+export const Bud = () => <path d="M0 0 C-6 -5 -5 -14 2 -15 C9 -11 7 -2 0 0Z" />
+export const Leaf = () => <path d="M0 0 C11 -1 19 -8 22 -18 C10 -17 2 -10 0 0Z" />
+
 // A magnolia branch in the same minimal line-art style as before: a gently
-// curved branch, one open bloom (broad petals around the magnolia's signature
-// central cone), a closed bud on an offshoot, and a single leaf. Same 120x120
-// footprint, so the corner placement / rotation / scale are unchanged.
+// curved branch, one open bloom, a closed bud on an offshoot, and a single
+// leaf. Same 120x120 footprint, so the corner placement / rotation / scale are
+// unchanged.
 const Sprig = ({ className }) => (
   <span className={`decor-sprig ${className}`} aria-hidden="true">
     <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="1.4"
@@ -12,18 +30,9 @@ const Sprig = ({ className }) => (
       {/* branch + offshoot to the bud */}
       <path d="M64 118 C60 96 66 82 60 64 C56 50 61 38 58 26" />
       <path d="M61 66 C69 62 75 56 80 52" />
-      {/* open bloom — five broad petals radiating from the branch tip */}
-      <path d="M58 26 C54 15 55 7 58 2 C61 7 62 15 58 26Z" />
-      <path d="M58 26 C47 21 40 15 36 10 C43 17 50 23 58 26Z" />
-      <path d="M58 26 C69 21 76 15 80 10 C73 17 66 23 58 26Z" />
-      <path d="M58 26 C49 30 43 36 40 42 C48 38 54 32 58 26Z" />
-      <path d="M58 26 C67 30 73 36 76 42 C68 38 62 32 58 26Z" />
-      {/* central cone (the magnolia's signature) */}
-      <path d="M58 19 C55 19 55 27 58 27 C61 27 61 19 58 19Z" />
-      {/* closed bud at the offshoot tip */}
-      <path d="M80 52 C74 47 75 38 82 37 C89 41 87 50 80 52Z" />
-      {/* leaf lower on the branch */}
-      <path d="M62 92 C73 91 81 84 84 74 C72 75 64 82 62 92Z" />
+      <g transform="translate(58 26)"><Bloom /></g>
+      <g transform="translate(80 52)"><Bud /></g>
+      <g transform="translate(62 92)"><Leaf /></g>
     </svg>
   </span>
 )

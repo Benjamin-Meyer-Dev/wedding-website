@@ -3,10 +3,14 @@
   top: var(--nav-top, 18px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(96%, 1120px);
+  width: min(96%, 1160px);
   z-index: 30;
   animation: page-fade var(--dur-enter) var(--ease-fade),
              topbar-in var(--dur-enter) var(--ease-out);
+  /* The desktop and mobile bars differ in width and inset, so one glides into
+     the other. Both widths are given relative to the window, so an ordinary
+     resize changes neither value and the bar still tracks it exactly. */
+  transition: width var(--dur-base) var(--ease-out), top var(--dur-base) var(--ease-out);
   /* Grey hairline (--text-soft tinted; not the near-white --glass-border) so
      the bar stays defined when it floats over white content — otherwise it's
      white-on-white.
@@ -152,7 +156,10 @@
   position: relative;
   background: transparent;
   border: 0;
-  padding: 10px 13px; /* trimmed from 18px so all tabs fit the pill */
+  /* Trimmed so every tab, Settings and Sign Out fit on one line at 1201px, the
+     narrowest window that gets this bar (~10px to spare there). */
+  padding: 10px;
+  white-space: nowrap;
   color: var(--text-soft);
   font-family: var(--font-ui);
   font-weight: 500;
@@ -234,19 +241,18 @@
   height: 16px;
   transition: transform var(--dur-base) var(--ease-out);
 }
-/* icon-only sibling of Sign Out */
-.topbar-settings { padding: 8px; flex-shrink: 0; }
-/* the gear turns back with an even settle rather than a snap */
-.topbar-settings svg { transition: transform var(--dur-release) var(--ease-release); }
-@media (hover: hover) {
-  .topbar-settings:hover svg {
-    transform: rotate(45deg);
-    transition: transform var(--dur-base) var(--ease-out);
-  }
-}
 /* pointer-only: the door icon nudges toward the exit */
 @media (hover: hover) {
   .topbar-signout:hover svg { transform: translateX(2px); }
+}
+/* The gear spins one full turn, and unwinds with an even settle. Settings
+   shares .topbar-signout, so this has to come after the nudge above to win. */
+.topbar-settings svg { transition: transform var(--dur-release) var(--ease-release); }
+@media (hover: hover) {
+  .topbar-settings:hover svg {
+    transform: rotate(360deg);
+    transition: transform var(--dur-release) var(--ease-in-out);
+  }
 }
 
 .topbar-burger {
@@ -269,8 +275,12 @@
   position: absolute;
   left: 50%;
   width: 18px;
-  height: 1.5px;
-  background: currentColor;
+  /* Drawn as a border, not a 1.5px-tall background: browsers round a border's
+     width to whole screen pixels, so all three lines match. A background's
+     edges round by where each line lands, which left one line a pixel thicker
+     or thinner than the others on many phones. */
+  height: 0;
+  border-top: 1.5px solid currentColor;
   transform: translateX(-50%);
   /* The lines fold into the X with a transform, not by moving `top`: a top
      transition re-lays-out the bar on every frame of the toggle. Both sizes
@@ -382,8 +392,8 @@
 
 /* While the viewport is actively resizing, kill the corner swap so crossing
    the mobile breakpoint (999px pill -> 22px card) doesn't leave the bottom
-   corners lagging behind the top ones. */
-.topbar.is-resizing .topbar-inner { transition: none; }
+   corners lagging behind the top ones. (data-resizing: LayoutSwitch.js) */
+html[data-resizing] .topbar .topbar-inner { transition: none; }
 .topbar-drawer-link {
   position: relative;
   background: transparent;
@@ -480,6 +490,14 @@
   border-radius: 0; /* square top corners, or the divider curves up at its ends */
 }
 .topbar-drawer-link.is-settings + .is-signout { border-top: 0; margin-top: 0; }
+/* the same full turn as the desktop bar's gear, on top of the menu icons' grow */
+@media (hover: hover) {
+  .topbar-drawer-link.is-settings:hover .topbar-drawer-link-icon {
+    transform: scale(1.18) rotate(360deg);
+    transition: transform var(--dur-release) var(--ease-in-out),
+                color var(--dur-fast) var(--ease-out);
+  }
+}
 .topbar-drawer-link.is-signout {
   border-top: 1px solid var(--rule-soft);
   margin-top: 4px;

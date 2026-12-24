@@ -4,18 +4,18 @@ import Lightbox from '../components/Lightbox.jsx'
 import { retryImage } from '../lib/RetryImage.js'
 import './Story.css'
 
-// Milestone photos live in src/assets, named after the milestone. Keyed by
+// Milestone photos live in src/assets/story, named after the milestone. Keyed by
 // filename minus the extension, so either .jpg or .jpeg works and dropping a new
 // photo into that folder is all it takes - no code change. A name with no
 // matching file falls back to the themed camera tile, so the build never breaks
 // on a photo that hasn't been added yet.
 const PHOTOS = Object.fromEntries(
-  Object.entries(import.meta.glob('../assets/*.{jpg,jpeg}', { eager: true, import: 'default' }))
+  Object.entries(import.meta.glob('../assets/story/*.{jpg,jpeg}', { eager: true, import: 'default' }))
     .map(([path, url]) => [path.split('/').pop().replace(/\.jpe?g$/i, ''), url])
 )
 const photo = (name) => PHOTOS[name] ?? ''
 
-// Each large milestone photo also has a 960px-wide `Name-sm.jpeg` beside it,
+// Each large milestone photo also has a 960px-wide `Name-sm.jpg` beside it,
 // and srcset lets the browser take that one whenever it's sharp enough: phones
 // (a ~285px-wide photo on a 3x screen wants ~860px - which is why this isn't
 // 720) and 1x desktops (724px at most). About half the download and a third
@@ -52,9 +52,10 @@ const PHOTO_SIZES = {
   'Wedding': [1068, 1600],
 }
 
-// One entry per year, 2017 through 2027. Each milestone shows its date with its
-// small `title` beside it, then its one-line `text` below. The `title` is the
-// photo's alt text too. `file` names the milestone's photo in src/assets.
+// One entry per year, 2017 through 2027. Each milestone shows its one-line
+// `text` large, then its date below with its small `title` beside it. The
+// `title` is the photo's alt text too. `file` names the milestone's photo in
+// src/assets/story.
 const STORY = [
   { date: '2017', title: 'First photo together', text: 'And just like that, it was us.', file: 'First Met' },
   { date: '2018', title: "Biz's Prom", text: 'A night to remember.', file: 'Prom' },
@@ -64,10 +65,10 @@ const STORY = [
   { date: '2022', title: 'An unforgettable trip to Egypt', text: 'A whole new world to explore.', file: 'Egypt' },
   { date: '2023', title: 'A not-so-relaxing vacation in Alberta', text: 'Making memories out west.', file: 'Alberta' },
   { date: '2024', title: 'Disney with our chosen family', text: 'A little bit of magic.', file: 'Disney' },
-  { date: '2025', title: 'Finally… the proposal', text: 'The easiest yes.', file: 'Proposal' },
+  { date: '2025', title: 'Finally, the proposal', text: 'The easiest yes.', file: 'Proposal' },
   { date: '2026', title: 'The best Stag and Doe we could have asked for', text: 'One last party before the big day.', file: 'Stag & Doe' },
   // An engagement photo stands in until there's one from the day: replace
-  // Wedding.jpeg (and Wedding-sm.jpeg, and its size above) to swap it.
+  // Wedding.jpg (and Wedding-sm.jpg, and its size above) to swap it.
   { date: '2027', title: 'We finally get to say I do', text: 'The beginning of forever.', file: 'Wedding' },
 ]
 
@@ -165,7 +166,7 @@ function seeded(seed) {
 // would no longer fit on the table.
 const STACK_SCALE = 1.45
 
-// How much of the table the pile may cover, leaving a margin around it.
+// How much of the table the spread may use, leaving a margin around it.
 const SPREAD_X = 99
 const SPREAD_Y = 99
 
@@ -204,92 +205,71 @@ const isFeature = (weight) => weight > 2
 // from its size in the spread, so this makes it the biggest print in both.
 const TOP_WEIGHT = 4.5
 
-// How much of the table the prints would cover laid edge to edge. The heap
-// settles into a rounded shape that leaves the table's corners bare, so even a
-// share under 1 has the prints crowding into each other - enough to read as a
-// pile while their edges and corners do the overlapping, not their faces. At 1
-// the middle was so packed that a few prints were buried down to half.
-const COVER = 0.9
-// How far one print may slide over another, as a share of the smaller one's
-// size - so a big print can't swallow a small one, and no single neighbour
-// hides more than this of anything. More is allowed in the middle of the pile
-// than out at its edge, which is what makes the middle read as the heap and
-// the outside as the prints that skidded off it.
-const OVERLAP_MID = 0.14
-const OVERLAP_EDGE = 0.05
-// The settle: how many passes it takes, and how hard each one draws the prints
-// back in toward the middle.
-const SETTLE_STEPS = 160
-const GRAVITY = 0.025
-// How far past its bounding box's edges a print's settling ellipse reaches.
-const ELLIPSE_REACH = 1.12
-// The settle keeps any two prints from overlapping too far, but a print can
-// still be buried by three or four neighbours each taking their allowance from
-// a different side. So, last of all: a print showing less than VISIBLE_MIN of
-// its face nudges the prints lying on top of it away, for up to UNCOVER_STEPS
-// passes. Checked on a VISIBLE_GRID x VISIBLE_GRID grid of points over the
-// print.
-const VISIBLE_MIN = 0.8
-const UNCOVER_STEPS = 60
-const VISIBLE_GRID = 7
+// No two prints overlap once they've landed: there is always at least PRINT_GAP
+// px of table between them (less on a very small table, where that would be a
+// big share of a print).
+const PRINT_GAP = 12
+// About how much of the table the prints end up covering. `spread` makes them as
+// big as will fit, so this doesn't set their size; it's what `measure` goes by
+// to work out how tall a phone's table has to be for prints of MIN_PRINT.
+const COVER = 0.6
+// How `spread` finds that size. It starts with prints covering START_COVER of
+// the table and grows them by GROWTH (in area) at a time. After each step it
+// takes up to PART_STEPS passes to push apart the prints that now touch; if
+// they're still jammed, the one most squeezed hops to the emptiest spot on the
+// table and it tries again, up to HOPS times. Once even that doesn't clear
+// them, the last size that did is the one used.
+const START_COVER = 0.3
+const GROWTH = 1.02
+const PART_STEPS = 60
+const HOPS = 8
+// How finely the table is searched for that emptiest spot, along its long side.
+const HOP_GRID = 24
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 
 // Where every print comes to rest, as offsets from the middle of a tw x th
-// table, and how wide it is. Each print's area follows its weight, scaled so
-// the prints add up to COVER of the table. Then they settle: every pass pulls
-// them all a little toward the middle and pushes apart any two that overlap by
-// more than they're allowed to, the lighter print giving way more. A fixed
-// number of passes from a seeded start, so it comes out the same every time.
-//
-// `rankFor(x, y)` is called once the prints have settled, with their
-// positions, and gives back each print's turn to leave the stack - which is
-// also how high it lies in the pile (lower turn, higher up), and the uncover
-// pass needs to know which print is on top. On a tall table the turns follow
-// where the prints settled, which is why it can't be fixed before they have.
-// It's returned alongside the spots as `order`.
+// table, and how wide it is. Each print's area follows its weight. Everything is
+// seeded and every loop is counted, so it comes out the same every time.
 //
 // `seat`, if given, is a print to start at { i, y } rather than wherever the
 // scatter would deal it: the tall table uses it to keep the top of the stack
 // in the first screenful (see `measure`).
-//
-// While settling, a print counts as the ellipse inside its tilted bounding box.
-// That's what lets corners cross where the middles of the edges may not, which
-// is how real prints overlap in a pile - and as circles, the prints settle
-// into a heap where boxes would stack back up into rows.
-function heap(ratios, weights, tilts, rankFor, pad, tw, th, seat) {
+function spread(ratios, weights, tilts, pad, tw, th, seat) {
   const n = ratios.length
-  if (!n) return { spots: [], order: [] }
+  if (!n) return []
   const hw = tw / 2
   const hh = th / 2
-  const unit = (COVER * tw * th) / weights.reduce((a, b) => a + b, 0)
-  const prints = ratios.map((ratio, i) => {
-    const rad = (Math.abs(tilts[i]) * Math.PI) / 180
-    const cos = Math.cos(rad)
-    const sin = Math.sin(rad)
-    // Half the tilted bounding box of a print `w` wide.
-    const box = (w) => {
-      const h = slotHeight(w, ratio, pad)
-      return [(w * cos + h * sin) / 2, (w * sin + h * cos) / 2]
-    }
-    let w = Math.sqrt(unit * weights[i] * ratio)
-    let [bx, by] = box(w)
-    // Never bigger than the table itself - only a gallery of one or two
-    // photos gets anywhere near that.
-    const shrink = Math.min(1, (hw * 0.9) / bx, (hh * 0.9) / by)
-    if (shrink < 1) {
-      w *= shrink
-      ;[bx, by] = box(w)
-    }
-    // The ellipse is drawn a little outside the box's edges, toward its
-    // corners: a tilted print's corner reaches well past the inscribed one, and
-    // it's the corners that bury the print underneath.
-    const ex = bx * ELLIPSE_REACH
-    const ey = by * ELLIPSE_REACH
-    return { w, bx, by, ex, ey, reach: Math.max(ex, ey), mass: bx * by }
-  })
+  const unit = (tw * th) / weights.reduce((a, b) => a + b, 0)
+  const gap = Math.min(PRINT_GAP, 0.1 * Math.sqrt(unit))
 
-  // The start: an even scatter over the table - a sunflower spiral, squashed to
-  // the table's shape - with the prints dealt onto it in a seeded order.
+  // Each print as the turned rectangle it really is, mount included: half its
+  // width and height (a, b), half its upright bounding box (bx, by), and half
+  // its diagonal.
+  const prints = tilts.map((tilt) => {
+    const rad = (tilt * Math.PI) / 180
+    return { cos: Math.cos(rad), sin: Math.sin(rad), w: 0, a: 0, b: 0, bx: 0, by: 0, diag: 0 }
+  })
+  const resize = (cover) => {
+    prints.forEach((p, i) => {
+      const set = (w) => {
+        p.w = w
+        p.a = w / 2
+        p.b = slotHeight(w, ratios[i], pad) / 2
+        p.bx = p.a * p.cos + p.b * Math.abs(p.sin)
+        p.by = p.a * Math.abs(p.sin) + p.b * p.cos
+      }
+      set(Math.sqrt(unit * cover * weights[i] * ratios[i]))
+      // Never bigger than the table itself - only a gallery of one or two
+      // photos gets anywhere near that.
+      const shrink = Math.min(1, (hw * 0.9) / p.bx, (hh * 0.9) / p.by)
+      if (shrink < 1) set(p.w * shrink)
+      p.diag = Math.sqrt(p.a * p.a + p.b * p.b)
+    })
+  }
+
+  // The start: an even scatter over the table - a sunflower spiral, stretched
+  // out to a rectangle so the corners get their share - with the prints dealt
+  // onto it in a seeded order.
   const r = seeded(n * 104729 + 7)
   const deal = Array.from({ length: n }, (_, i) => i)
   for (let i = n - 1; i > 0; i--) {
@@ -300,142 +280,141 @@ function heap(ratios, weights, tilts, rankFor, pad, tw, th, seat) {
   const x = new Array(n)
   const y = new Array(n)
   for (let k = 0; k < n; k++) {
-    const i = deal[k]
     const reach = Math.sqrt((k + 0.5) / n)
-    x[i] = Math.cos(turn + k * GOLDEN_ANGLE) * reach * (hw - prints[i].bx)
-    y[i] = Math.sin(turn + k * GOLDEN_ANGLE) * reach * (hh - prints[i].by)
+    const cx = Math.cos(turn + k * GOLDEN_ANGLE)
+    const cy = Math.sin(turn + k * GOLDEN_ANGLE)
+    const stretch = reach / Math.max(Math.abs(cx), Math.abs(cy))
+    x[deal[k]] = cx * stretch * hw
+    y[deal[k]] = cy * stretch * hh
   }
   if (seat) {
     x[seat.i] = 0
     y[seat.i] = seat.y
   }
 
-  // The pull toward the middle is weaker across the table's long side, so the
-  // heap spreads into the table's own shape - wide on a monitor, tall on a
-  // phone - instead of balling up into a circle in the middle of it.
-  const short = Math.min(hw, hh)
-  const gx = GRAVITY * (short / hw) ** 2
-  const gy = GRAVITY * (short / hh) ** 2
-  for (let step = 0; step < SETTLE_STEPS; step++) {
-    for (let i = 0; i < n; i++) {
-      x[i] -= x[i] * gx
-      y[i] -= y[i] * gy
-    }
-    for (let i = 0; i < n; i++) {
-      const a = prints[i]
-      for (let j = i + 1; j < n; j++) {
-        const b = prints[j]
-        const dx = x[j] - x[i]
-        const dy = y[j] - y[i]
-        // Most pairs are nowhere near each other: out of reach of even their
-        // ellipses' long axes, they can't need parting. (sqrt rather than
-        // Math.hypot throughout - this loop runs some seventy thousand times,
-        // and hypot is several times slower.)
-        const d2 = dx * dx + dy * dy
-        if (d2 >= (a.reach + b.reach) ** 2) continue
-        const d = Math.sqrt(d2)
-        // Two prints dead on top of each other get parted sideways.
-        const ux = d > 1e-6 ? dx / d : 1
-        const uy = d > 1e-6 ? dy / d : 0
-        // Each ellipse's radius along the line between the two centres.
-        const ra = (a.ex * a.ey) / Math.sqrt((a.ey * ux) ** 2 + (a.ex * uy) ** 2)
-        const rb = (b.ex * b.ey) / Math.sqrt((b.ey * ux) ** 2 + (b.ex * uy) ** 2)
-        const mx = (x[i] + x[j]) / 2 / hw
-        const my = (y[i] + y[j]) / 2 / hh
-        const out = Math.min(1, Math.sqrt(mx * mx + my * my))
-        const allow = (OVERLAP_MID + (OVERLAP_EDGE - OVERLAP_MID) * out) * 2 * Math.min(ra, rb)
-        const push = ra + rb - allow - d
-        if (push <= 0) continue
-        const give = b.mass / (a.mass + b.mass)
-        x[i] -= ux * push * give
-        y[i] -= uy * push * give
-        x[j] += ux * push * (1 - give)
-        y[j] += uy * push * (1 - give)
-      }
-    }
-    keepOnTable()
-  }
-
-  const order = rankFor(x, y)
-
-  // The uncover pass, against each print's true outline this time: its
-  // rectangle, turned by its tilt.
-  const outline = prints.map((p, i) => {
-    const rad = (tilts[i] * Math.PI) / 180
-    return { hw: p.w / 2, hh: slotHeight(p.w, ratios[i], pad) / 2, cos: Math.cos(rad), sin: Math.sin(rad) }
-  })
-  const covers = (j, px, py) => {
-    const o = outline[j]
-    const dx = px - x[j]
-    const dy = py - y[j]
-    return Math.abs(dx * o.cos + dy * o.sin) <= o.hw && Math.abs(dy * o.cos - dx * o.sin) <= o.hh
-  }
-  // Half of each print's diagonal: two prints further apart than the sum of
-  // theirs can't touch, which rules out most pairs before any sampling.
-  const span = outline.map((o) => Math.hypot(o.hw, o.hh))
-  const samples = VISIBLE_GRID * VISIBLE_GRID
-  const hits = new Array(n)
-  const above = []
-  for (let step = 0; step < UNCOVER_STEPS; step++) {
-    let buried = false
-    for (let i = 0; i < n; i++) {
-      const o = outline[i]
-      above.length = 0
-      for (let j = 0; j < n; j++) {
-        if (order[j] < order[i] && (x[j] - x[i]) ** 2 + (y[j] - y[i]) ** 2 < (span[i] + span[j]) ** 2) above.push(j)
-      }
-      if (!above.length) continue
-      hits.fill(0)
-      let seen = 0
-      for (let u = 0; u < VISIBLE_GRID; u++) {
-        for (let v = 0; v < VISIBLE_GRID; v++) {
-          const lx = ((u + 0.5) / VISIBLE_GRID - 0.5) * 2 * o.hw
-          const ly = ((v + 0.5) / VISIBLE_GRID - 0.5) * 2 * o.hh
-          const px = x[i] + lx * o.cos - ly * o.sin
-          const py = y[i] + lx * o.sin + ly * o.cos
-          let hidden = false
-          for (const j of above) {
-            if (covers(j, px, py)) {
-              hits[j]++
-              hidden = true
-            }
-          }
-          if (!hidden) seen++
-        }
-      }
-      const short = VISIBLE_MIN - seen / samples
-      if (short <= 0) continue
-      buried = true
-      // Each print on top moves off in proportion to how much it's hiding,
-      // and the buried one edges the other way.
-      for (let j = 0; j < n; j++) {
-        if (!hits[j]) continue
-        const dx = x[j] - x[i]
-        const dy = y[j] - y[i]
-        const d = Math.hypot(dx, dy)
-        const ux = d > 1e-6 ? dx / d : 1
-        const uy = d > 1e-6 ? dy / d : 0
-        const nudge = 2.5 * short * Math.min(o.hw, o.hh) * (hits[j] / samples)
-        x[j] += ux * nudge
-        y[j] += uy * nudge
-        x[i] -= ux * nudge * 0.5
-        y[i] -= uy * nudge * 0.5
-      }
-    }
-    keepOnTable()
-    if (!buried) break
-  }
-  return { spots: prints.map((p, i) => ({ x: x[i], y: y[i], w: p.w })), order }
-
-  // Nothing slides off the edge of the table.
-  function keepOnTable() {
+  // One pass: slide anything hanging off the table back onto it, then push
+  // apart any two prints closer than the gap, the smaller one giving way more.
+  // True if there was nothing to push. `squeeze` adds up how hard each print
+  // was pushed.
+  const squeeze = new Array(n)
+  const part = () => {
+    let clear = true
+    squeeze.fill(0)
     for (let i = 0; i < n; i++) {
       const lx = hw - prints[i].bx
       const ly = hh - prints[i].by
       x[i] = Math.max(-lx, Math.min(lx, x[i]))
       y[i] = Math.max(-ly, Math.min(ly, y[i]))
     }
+    for (let i = 0; i < n; i++) {
+      const p = prints[i]
+      for (let j = i + 1; j < n; j++) {
+        const q = prints[j]
+        const dx = x[j] - x[i]
+        const dy = y[j] - y[i]
+        // Most pairs are too far apart to touch whichever way they're turned.
+        if (dx * dx + dy * dy >= (p.diag + q.diag + gap) ** 2) continue
+        // How far apart the two turned rectangles are: look along each of
+        // their four sides' directions and take the one showing the most
+        // daylight. That's also the shortest way to part them.
+        let apart = -Infinity
+        let ux = 1
+        let uy = 0
+        for (let k = 0; k < 4; k++) {
+          const side = k < 2 ? p : q
+          const ax = k % 2 ? -side.sin : side.cos
+          const ay = k % 2 ? side.cos : side.sin
+          const d = dx * ax + dy * ay
+          const room = Math.abs(d)
+            - p.a * Math.abs(ax * p.cos + ay * p.sin) - p.b * Math.abs(ay * p.cos - ax * p.sin)
+            - q.a * Math.abs(ax * q.cos + ay * q.sin) - q.b * Math.abs(ay * q.cos - ax * q.sin)
+          if (room > apart) {
+            apart = room
+            ux = d < 0 ? -ax : ax
+            uy = d < 0 ? -ay : ay
+          }
+        }
+        // Half a pixel short of the gap is near enough, and saves chasing it.
+        const push = gap - apart
+        if (push <= 0.5) continue
+        clear = false
+        squeeze[i] += push
+        squeeze[j] += push
+        const give = (q.a * q.b) / (p.a * p.b + q.a * q.b)
+        x[i] -= ux * push * give
+        y[i] -= uy * push * give
+        x[j] += ux * push * (1 - give)
+        y[j] += uy * push * (1 - give)
+      }
+    }
+    return clear
   }
+
+  // Lift the print that's most squeezed for its size and put it down in the
+  // emptiest spot on the table, clear of where it was: two big prints wedged
+  // side by side across a phone would otherwise each find their own spot the
+  // emptiest and stay stuck. Never the seated one.
+  const cols = Math.max(6, Math.round(HOP_GRID * Math.min(1, tw / th)))
+  const rows = Math.max(6, Math.round(HOP_GRID * Math.min(1, th / tw)))
+  const hop = () => {
+    let who = -1
+    let worst = 0
+    for (let i = 0; i < n; i++) {
+      const tight = squeeze[i] / prints[i].diag
+      if (tight > worst && i !== seat?.i) {
+        worst = tight
+        who = i
+      }
+    }
+    if (who < 0) return
+    const p = prints[who]
+    let room = -Infinity
+    let toX = x[who]
+    let toY = y[who]
+    for (let u = 0; u < cols; u++) {
+      for (let v = 0; v < rows; v++) {
+        const px = ((u / (cols - 1)) * 2 - 1) * (hw - p.bx)
+        const py = ((v / (rows - 1)) * 2 - 1) * (hh - p.by)
+        if (Math.abs(px - x[who]) < p.a * 2 && Math.abs(py - y[who]) < p.b * 2) continue
+        let nearest = Infinity
+        for (let j = 0; j < n && nearest > room; j++) {
+          if (j === who) continue
+          const q = prints[j]
+          nearest = Math.min(nearest, Math.max(Math.abs(px - x[j]) - p.bx - q.bx, Math.abs(py - y[j]) - p.by - q.by))
+        }
+        if (nearest > room) {
+          room = nearest
+          toX = px
+          toY = py
+        }
+      }
+    }
+    x[who] = toX
+    y[who] = toY
+  }
+
+  const settles = () => {
+    for (let h = 0; h <= HOPS; h++) {
+      if (h) hop()
+      for (let k = 0; k < PART_STEPS; k++) if (part()) return true
+    }
+    return false
+  }
+
+  // Only a size that settled clear is ever kept, which is what guarantees no
+  // print lands on another. Should even the first size jam, go down from there
+  // until one doesn't.
+  let spots = null
+  let cover = START_COVER
+  while (cover < 1 && cover > 0.01) {
+    resize(cover)
+    if (settles()) {
+      spots = prints.map((p, i) => ({ x: x[i], y: y[i], w: p.w }))
+      cover *= GROWTH
+    } else if (spots) break
+    else cover *= 0.8
+  }
+  return spots ?? prints.map((p, i) => ({ x: x[i], y: y[i], w: p.w }))
 }
 
 // The order the prints leave the stack in. A seeded Fisher-Yates shuffle, so
@@ -474,7 +453,7 @@ function shuffledQueue(count) {
 //
 // A stand-in tile among real photos is never a feature print: the big prints
 // are there to show photos off, and a big empty tile reads as a hole in the
-// pile. (A wall of nothing but tiles keeps them, as a preview of the real one.)
+// spread. (A wall of nothing but tiles keeps them, as a preview of the real one.)
 function compose(photos, queue) {
   const count = photos.length
   const anyPhoto = photos.some(Boolean)
@@ -601,7 +580,7 @@ function Favourites({ photos, sizes }) {
     // What measure() last pushed the pin down by (--fav-pin-offset), so the
     // navbar clearance underneath it can be read back out of the pin's `top`.
     let pinOffset = 0
-    // The last settled pile, and what it was settled for.
+    // The last settled spread, and what it was settled for.
     let settled = { spots: [], order: [], wave: 0 }
     let settledFor = ''
 
@@ -640,7 +619,7 @@ function Favourites({ photos, sizes }) {
       const chrome = pin.clientHeight - table.clientHeight
       const fit = viewH - chrome
       // How tall the table has to be for an ordinary print to come out
-      // MIN_PRINT across (see `heap` for how the prints share it out). Only a
+      // MIN_PRINT across (see `spread` for how the prints share it out). Only a
       // portrait table - a phone - grows to it; on a landscape screen the
       // spread stays one screenful, pinned, as it was designed.
       const weights = places.current.map((q) => q.weight)
@@ -687,7 +666,7 @@ function Favourites({ photos, sizes }) {
       const mount = slots.current.find(Boolean)?.firstElementChild
       const pad = mount ? 2 * parseFloat(getComputedStyle(mount).paddingLeft) : 0
 
-      // The pile depends only on the table's size and the photos' shapes, and
+      // The spread depends only on the table's size and the photos' shapes, and
       // this runs again for plenty of other reasons - every photo arriving,
       // the timeline above growing - so it's only re-settled when one of those
       // has actually changed.
@@ -710,25 +689,25 @@ function Favourites({ photos, sizes }) {
         // middle of the first screenful (`seat`) and settles near there.
         const top = queue.indexOf(0)
         let wave = count
-        const rankFor = !tall ? () => queue : (x, y) => {
+        const rankFor = !tall ? () => queue : (spots) => {
           const first = []
           const rest = []
-          for (let i = 0; i < count; i++) (i === top || th / 2 + y[i] < view ? first : rest).push(i)
+          for (let i = 0; i < count; i++) (i === top || th / 2 + spots[i].y < view ? first : rest).push(i)
           first.sort((a, b) => queue[a] - queue[b])
-          rest.sort((a, b) => y[a] - y[b])
+          rest.sort((a, b) => spots[a].y - spots[b].y)
           wave = first.length
           const rank = new Array(count)
           first.concat(rest).forEach((i, k) => { rank[i] = k })
           return rank
         }
-        const { spots, order } = heap(
+        const spots = spread(
           ratios,
           weights,
           places.current.map((q) => q.rot),
-          rankFor,
           pad, (tw * SPREAD_X) / 100, (th * SPREAD_Y) / 100,
           tall && top >= 0 ? { i: top, y: (view - th) / 2 } : null,
         )
+        const order = rankFor(spots)
         settled = { spots, order, wave }
       }
       const { spots, order, wave } = settled
@@ -750,8 +729,8 @@ function Favourites({ photos, sizes }) {
         if (!el || !place || !spot) continue
         el.style.width = `${spot.w}px`
         // A print that leaves the stack early sits near the top of it, and
-        // stays above the ones that leave after it once they've all landed -
-        // which is what the uncover pass in `heap` assumed.
+        // stays above the ones that leave after it, so those pass under it on
+        // their way out. Once they've all landed, none of them touch.
         el.style.setProperty('--z', `${10 + (count - order[i])}`)
         place.to = { rot: place.rot }
         // left/top stay fixed at the table centre, so both endpoints are kept
@@ -1039,6 +1018,7 @@ export default function Story() {
                   : <Camera aria-hidden="true" />}
               </figure>
               <div className="story-content">
+                {s.text && <p className="story-text">{s.text}</p>}
                 {/* The dot rides inside the year so it sits level with it,
                     wherever the text block lands and however the title beside
                     it wraps (see .story-dot). */}
@@ -1049,7 +1029,6 @@ export default function Story() {
                     <span className="story-title">{s.title}</span>
                   </>}
                 </span>
-                {s.text && <p className="story-text">{s.text}</p>}
               </div>
             </article>
             )

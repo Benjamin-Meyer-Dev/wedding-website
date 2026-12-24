@@ -1,6 +1,6 @@
 import { ShoppingBag, ArrowUpRight, Clock } from 'lucide-react'
-import amazonLogo from '../assets/Amazon.jpg'
-import walmartLogo from '../assets/Walmart.jpg'
+import amazonLogo from '../assets/registry/Amazon.jpg'
+import walmartLogo from '../assets/registry/Walmart.jpg'
 import './Registry.css'
 
 // ---- Registries ----

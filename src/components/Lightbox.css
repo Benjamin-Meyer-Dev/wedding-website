@@ -32,6 +32,11 @@
      table. */
   --lb-ease: var(--ease-out);
   --lb-fly: var(--ease-in-out);
+  /* The flight home has a curve of its own. Shrinking to a sixth of its size on
+     an even ease-in-out, a photo looks fastest late on - each frame takes off
+     a bigger share of what's left - and then stops dead. This one does its
+     travelling early and leaves a long, soft landing. */
+  --lb-land: cubic-bezier(.4, 0, .15, 1);
   /* A sliding photo never pushes the page out sideways. */
   overflow: hidden;
   /* Pinch-zoom stays; single-finger panning is handed to the swipe handler
@@ -129,19 +134,19 @@
 /* Opening and closing. The photo grows out of its print on the page - from
    the print's spot, size and tilt, which Lightbox.jsx measures into --zx, --zy,
    --zr and --zs - and on closing flies back down onto it, starting from
-   wherever it was (--close-t / --close-o) and fading off onto the real print
-   over the last stretch (see fav-land in Story.css). When there's no print to
+   wherever it was (--close-t / --close-o), then fades off onto the real print
+   once it's there (see fav-land in Story.css). When there's no print to
    fly from - none on screen, or none given, as for the RSVP meals - the
    is-fade versions fade and scale in place instead. The transition is off:
    the animation owns the movement. */
 .lb-photo--opening,
 .lb-photo--closing { transition: none; }
-/* --dur-slow for the close is shared with fav-land (Story.css), which reveals
-   the print under the photo's last stretch. */
+/* --dur-enter for the close is shared with fav-land (Story.css), which brings
+   the print in under the photo as it lands. */
 .lb-photo--opening { animation: lb-open var(--dur-slow) var(--lb-fly) both; }
 .lb-photo--opening.is-fade { animation-name: lb-open-fade; }
-.lb-photo--closing { animation: lb-close var(--dur-slow) var(--lb-fly) both; }
-.lb-photo--closing.is-fade { animation-name: lb-close-fade; }
+.lb-photo--closing { animation: lb-close var(--dur-enter) var(--lb-land) both; }
+.lb-photo--closing.is-fade { animation: lb-close-fade var(--dur-slow) var(--lb-fly) both; }
 /* The same three functions at both ends, so each one eases on its own - the
    tilt comes out as a turn rather than a skew. */
 @keyframes lb-open {
@@ -151,13 +156,17 @@
 @keyframes lb-open-fade {
   from { transform: scale(.94); opacity: 0; }
 }
-/* The photo holds solid until 80% of the way through, then fades off onto the
-   print, which fav-land shows from that same moment. On the
-   ease-in-out flight it is ~97% of the way down by then, so the two line up
-   rather than showing double. */
+/* The photo stays solid the whole way down and is lying exactly on the print by
+   85%. Only then does it fade off, with nothing moving, so the picture never
+   shows double or changes size as one gives way to the other. Fading while it
+   was still coming down is what made the landing snap. */
 @keyframes lb-close {
   from { transform: var(--close-t, none); opacity: var(--close-o, 1); }
-  80% { opacity: 1; }
+  85% {
+    transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs));
+    opacity: 1;
+    animation-timing-function: linear;
+  }
   to { transform: translate(var(--zx), var(--zy)) rotate(var(--zr)) scale(var(--zs)); opacity: 0; }
 }
 @keyframes lb-close-fade {

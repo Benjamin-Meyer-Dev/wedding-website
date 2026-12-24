@@ -304,22 +304,27 @@
   .reg-card-foot { padding-top: 8px; }
 }
 
-/* The narrowest phones (320-380px): a slimmer thumbnail hands the details
-   column the width the button needs to stay on one line. */
+/* Phones: the image takes a share of the card rather than a fixed strip, so it
+   stays as prominent on a big phone as on a small one. The 204px is what the
+   details need to keep the button on one line; only the narrowest phones
+   (under ~355px) run into it, and their image gives up the difference, down
+   to 76px. */
+@container registry (width < 650px) {
+  .reg-card-art { flex-basis: clamp(76px, 36%, 100% - 204px); }
+}
+
+/* The narrowest phones (320-380px): tighter padding around the details. */
 @media (max-width: 380px) {
-  .reg-card-art { flex-basis: 76px; }
   .reg-card-art-icon { width: 32px; height: 32px; }
   .reg-card-body { padding: 14px 14px 12px; }
 }
 
 /* Short phones (most of them, once the browser's own bars are on screen): the
-   same page, drawn tighter. Smaller gaps, card padding and button, a slightly
-   smaller card heading, and the slim thumbnail, whose extra width for the
-   details keeps each heading on one line. */
+   same page, drawn tighter. Smaller gaps, card padding and button, and a
+   slightly smaller card heading. */
 @container registry ((width < 650px) and (height <= 760px))
                 or ((width < 320px) and (height <= 820px)) {
   .registry-inner { --stack-gap: 16px; --page-head-gap: 16px; }
-  .reg-card-art { flex-basis: 76px; }
   .reg-card-body { padding: 12px 14px 10px; }
   .reg-card-name { font-size: 21px; }
   .reg-card-foot { padding-top: 6px; }
@@ -327,7 +332,7 @@
 }
 @container registry ((width <= 380px) and (height <= 760px))
                 or ((width < 320px) and (height <= 820px)) {
-  .reg-card-name { font-size: 20px; }   /* "The Everyday Essentials" on one line at 360px */
+  .reg-card-name { font-size: 20px; }   /* "For Our First Home" on one line at 360px */
 }
 
 /* Shorter still, the page drops what it can spare, least needed first: the
@@ -339,20 +344,24 @@
    very short (a squat desktop window), with their cards side by side. */
 @container registry ((width < 320px) and (height <= 750px))
                 or ((width < 360px) and (height <= 680px))
-                or ((width < 650px) and (height <= 630px))
+                or ((width <= 380px) and (height <= 657px))
+                or ((width < 390px) and (height <= 664px))
+                or ((width < 650px) and (height <= 645px))
                 or (height <= 555px) {
   .reg-foot { display: none; }
 }
 @container registry ((width < 320px) and (height <= 690px))
                 or ((width < 360px) and (height <= 620px))
-                or ((width < 650px) and (height <= 575px))
+                or ((width < 390px) and (height <= 610px))
+                or ((width < 650px) and (height <= 590px))
                 or (height <= 490px) {
   .reg-card-note { display: none; }
   .reg-card-art { min-height: 0; }
 }
 @container registry ((width < 320px) and (height <= 540px))
                 or ((width < 360px) and (height <= 500px))
-                or ((width < 650px) and (height <= 465px))
+                or ((width < 390px) and (height <= 510px))
+                or ((width < 650px) and (height <= 490px))
                 or (height <= 440px) {
   .registry-head .page-sub { display: none; }
 }

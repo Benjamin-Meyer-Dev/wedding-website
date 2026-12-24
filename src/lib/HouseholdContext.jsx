@@ -51,7 +51,7 @@ export function HouseholdProvider({ children }) {
 
       const { data, error: qError } = await supabase
         .from('households')
-        .select('id, display_name, guests ( id, first_name )')
+        .select('id, display_name, guests ( id, first_name, last_name )')
         .eq('user_id', userId)
         .maybeSingle()
 

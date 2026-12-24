@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Eye, EyeOff, CircleAlert, Check, Gift } from 'lucide-react'
-import heroPhoto from '../assets/HomePage.jpg'
+import heroPhoto from '../assets/home/HomePage.jpg'
 import { supabase } from '../lib/Supabase'
 import { SITE_OPEN, hasEarlyAccess, useDeadlinePassed } from '../lib/Deadlines.js'
 import { forgetPassword, rememberPassword } from '../lib/RememberedPassword.js'

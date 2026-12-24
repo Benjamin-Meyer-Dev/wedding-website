@@ -1,33 +1,35 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { DoorOpen, Church, Car, Martini, Utensils, Music, Wine, Sparkles, MapPin } from 'lucide-react'
-import heroPhoto from '../assets/HomePage.jpg'
-import welcomePhoto from '../assets/Welcome.jpg'
-import massPhoto from '../assets/Mass.jpg'
-import travelPhoto from '../assets/Travel.jpg'
-import cocktailPhoto from '../assets/Cocktail.jpg'
-import dinnerPhoto from '../assets/Dinner.jpg'
-import partyPhoto from '../assets/Party.jpg'
-import barPhoto from '../assets/Bar.jpg'
-import sparklersPhoto from '../assets/Sparklers.jpg'
+import { DoorOpen, Church, Car, Martini, Utensils, Music, Wine, House, MapPin } from 'lucide-react'
+import heroPhoto from '../assets/home/HomePage.jpg'
+import arrivePhoto from '../assets/schedule/Guests Arrive.jpg'
+import massPhoto from '../assets/schedule/Mass Starts.jpg'
+import travelPhoto from '../assets/schedule/Travel to Reception.jpg'
+import cocktailPhoto from '../assets/schedule/Cocktail Hour.jpg'
+import dinnerPhoto from '../assets/schedule/Dinner Starts.jpg'
+import partyPhoto from '../assets/schedule/Party Time.jpg'
+import lastCallPhoto from '../assets/schedule/Last Call.jpg'
+import homePhoto from '../assets/schedule/Heading Home.jpg'
+import MagnoliaBranch from '../components/MagnoliaBranch.jsx'
 import './Schedule.css'
 import { isLiteMotion } from '../lib/Motion.js'
 import { retryImage } from '../lib/RetryImage.js'
 
 // One continuous timeline of the day, flowing from the afternoon ceremony
 // into the evening reception. Each event's end is the next event's start
-// (the last is a send-off, so it shows just its time). A `time` of null isn't
-// announced yet and shows as TBA. `photo` is a bundled image from src/assets;
-// `icon` is the Lucide icon shown in the event's timeline medallion.
+// (the last is just the end of the night, so it shows only its time). A `time`
+// of null isn't announced yet and shows as TBA. `photo` is a bundled image from
+// src/assets/schedule, named after its event; `icon` is the Lucide icon shown in
+// the event's timeline medallion.
 const TBA = 'Stay Tuned'
 const EVENTS = [
-  { time: '1:30 PM', title: 'Guests Arrive', venue: 'St. Agnes Church', desc: 'Find your seat before the procession.', phase: 'ceremony', icon: 'arrive', photo: welcomePhoto },
-  { time: '2:00 PM', title: 'Mass Starts', venue: 'St. Agnes Church', desc: 'The nuptial Mass begins.', phase: 'ceremony', icon: 'church', photo: massPhoto },
-  { time: '3:00 PM', title: 'Travel to Reception', venue: 'En route', desc: 'A short drive over to the celebration.', phase: 'ceremony', icon: 'car', photo: travelPhoto },
-  { time: null, title: 'Cocktail Hour', venue: 'Rebel Creek Golf Club', desc: 'Drinks & canapés out on the terrace.', phase: 'reception', icon: 'cocktail', photo: cocktailPhoto },
-  { time: null, title: 'Dinner Starts', venue: 'Rebel Creek Golf Club', desc: 'A seated dinner is served.', phase: 'reception', icon: 'dinner', photo: dinnerPhoto },
-  { time: null, title: 'Party Time', venue: 'Rebel Creek Golf Club', desc: 'The dance floor opens, let’s celebrate.', phase: 'reception', icon: 'music', photo: partyPhoto },
-  { time: '12:30 AM', title: 'Last Call', venue: 'Rebel Creek Golf Club', desc: 'One more from the bar before we wrap.', phase: 'reception', icon: 'glass', photo: barPhoto },
-  { time: '1:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'A sparkler send-off as you head home.', phase: 'reception', icon: 'home', photo: sparklersPhoto },
+  { time: '1:30 PM', title: 'Guests Arrive', venue: 'St. Agnes Church', desc: 'Hugs first, then pick a pew. The good part is about to start.', phase: 'ceremony', icon: 'arrive', photo: arrivePhoto },
+  { time: '2:00 PM', title: 'Mass Starts', venue: 'St. Agnes Church', desc: 'Tissues ready! A few prayers, a few promises, and we’re married.', phase: 'ceremony', icon: 'church', photo: massPhoto },
+  { time: '3:00 PM', title: 'Travel to Reception', venue: 'En route', desc: 'Windows down, music up, and honk if you see the newlyweds.', phase: 'ceremony', icon: 'car', photo: travelPhoto },
+  { time: null, title: 'Cocktail Hour', venue: 'Rebel Creek Golf Club', desc: 'Drinks on the terrace, extra canapés, and a new friend or two.', phase: 'reception', icon: 'cocktail', photo: cocktailPhoto },
+  { time: null, title: 'Dinner Starts', venue: 'Rebel Creek Golf Club', desc: 'Come hungry. Expect at least one embarrassing story about us.', phase: 'reception', icon: 'dinner', photo: dinnerPhoto },
+  { time: null, title: 'Party Time', venue: 'Rebel Creek Golf Club', desc: 'Ties loosen, heels come off, and nobody is judging your moves.', phase: 'reception', icon: 'music', photo: partyPhoto },
+  { time: '12:30 AM', title: 'Last Call', venue: 'Rebel Creek Golf Club', desc: 'This late already? One more glass, then one more song.', phase: 'reception', icon: 'glass', photo: lastCallPhoto },
+  { time: '1:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'Our cheeks hurt from smiling. Sleep well, and thank you for being here.', phase: 'reception', icon: 'home', photo: homePhoto },
 ]
 
 // On the vertical (phone) timeline the cards don't repeat the venue. A heading
@@ -57,9 +59,10 @@ const ROTATE_MS = 8000   // how long each card stays up
 // fades + zooms out over the first half, swaps at the midpoint (while hidden),
 // then fades + settles back in over the second half, as the pulse arrives.
 const SWAP_AT = 225
-// The last event is a send-off (a moment, not a span), so it shows just its
-// time; every other event shows a start–end range. An event whose time isn't
-// set yet shows TBA, and the one before it just its start (its end is unknown).
+// The last event is the end of the night (a moment, not a span), so it shows
+// just its time; every other event shows a start–end range. An event whose time
+// isn't set yet shows TBA, and the one before it just its start (its end is
+// unknown).
 const endOf = (i) => (i < EVENTS.length - 1 ? EVENTS[i + 1].time : null)
 const timeText = (i, sep = ' – ') => {
   const { time } = EVENTS[i]
@@ -69,7 +72,7 @@ const timeText = (i, sep = ' – ') => {
 }
 
 // ---------- Lucide line-icons, one per timeline event ----------
-const ICONS = { arrive: DoorOpen, church: Church, car: Car, cocktail: Martini, dinner: Utensils, music: Music, glass: Wine, home: Sparkles }
+const ICONS = { arrive: DoorOpen, church: Church, car: Car, cocktail: Martini, dinner: Utensils, music: Music, glass: Wine, home: House }
 function Icon({ name }) {
   const C = ICONS[name]
   return C ? <C /> : null
@@ -116,7 +119,7 @@ export default function Schedule() {
   // Preload every card photo once so a rotated-to image is already decoded and
   // shows immediately — no placeholder flash or fade when the stage swaps.
   // Fetched one at a time, each in an idle slot: kicking off all eight at once
-  // put ~600KB of decode work up against the page's entrance animation, and the
+  // put ~1.5MB of photos up against the page's entrance animation, and the
   // stage only needs the next photo 8s later anyway.
   useEffect(() => {
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, liteMotion ? 900 : 300))
@@ -280,8 +283,10 @@ export default function Schedule() {
 
         {/* Center stage (desktop): rotating images + details. */}
         <div className={`sched-stage sched-stage--${tone}${covering ? ' is-covering' : ''} glass`} aria-hidden="true">
+          {/* Outside the shell, so it stays put while the cards dissolve. */}
+          <MagnoliaBranch className="stage-branch" />
           <div className="stage-shell">
-            <div className={`stage-photo stage-photo--${tone}`}>
+            <div className={`stage-photo stage-photo--${tone}${shown ? ` stage-photo--${shown.icon}` : ''}`}>
               {shown ? (
                 <img
                   className="stage-img"
@@ -307,9 +312,6 @@ export default function Schedule() {
                     <span className="stage-time">{timeText(displayIdx)}</span>
                     <p className="stage-venue"><Pin />{shown.venue}</p>
                     <p className="stage-desc">{shown.desc}</p>
-                    {displayIdx < EVENTS.length - 1 && (
-                      <p className="stage-next">Up next &middot; {EVENTS[displayIdx + 1].title}</p>
-                    )}
                   </>
                 ) : (
                   <>
@@ -394,7 +396,7 @@ export default function Schedule() {
                     card is display:none on desktop, so these never load there,
                     and on a phone only the cards scrolled near are fetched. */}
                 <div className="tl-card glass" aria-hidden="true">
-                  <div className="tl-card-photo">
+                  <div className={`tl-card-photo tl-card-photo--${ev.icon}`}>
                     <img src={ev.photo} alt="" loading="lazy" decoding="async" draggable={false} onError={retryImage} />
                   </div>
                   <div className="tl-card-body">

@@ -92,7 +92,7 @@
 /* ---- map (top of card) ---- */
 .tv-map {
   position: relative;
-  width: 100%;
+  width: auto;
   /* The map is the only flexible part of a venue card, so it takes whatever
      height is left once everything else in the first screen is accounted for:
      navbar clearance, the header (~25px of description plus its --dp title
@@ -108,8 +108,10 @@
   overflow: hidden;
   background: var(--powder-deep);
   border-bottom: 1px solid var(--glass-border);
-  /* the card's 22px corner, less its 1px border */
-  border-radius: 21px 21px 0 0;
+  /* Pulled out over the card's 1px .glass border so the map runs flush to the
+     card's edge (as the registry cards do), where it takes the full corner. */
+  margin: -1px -1px 0;
+  border-radius: 22px 22px 0 0;
 }
 /* instant placeholder shown until the deferred iframe loads in */
 .tv-map-ph {
@@ -430,7 +432,8 @@
   min-height: 300px;
   border-bottom: 0;
   border-right: 1px solid var(--glass-border);
-  border-radius: 21px 0 0 21px;
+  margin: -1px 0 -1px -1px;
+  border-radius: 22px 0 0 22px;
 }
 .tv-venue--stay .tv-info {
   flex: 1 1 0;
@@ -511,7 +514,8 @@
     min-height: 0;
     border-right: 0;
     border-bottom: 1px solid var(--glass-border);
-    border-radius: 21px 21px 0 0;
+    margin: -1px -1px 0;
+    border-radius: 22px 22px 0 0;
   }
   /* 20px under the hairline, not 32px: with the title's own leading on top,
      32px left ~40px of bare page between the line and "Drive Times" / "Where

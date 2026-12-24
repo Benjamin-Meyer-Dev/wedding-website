@@ -30,16 +30,16 @@ const PAGE_LABELS = {
 // `page` is the page actually on screen — it drives both the link highlight
 // and the mobile centre label, so both update at the curtain's covered
 // midpoint rather than before the page visibly changes.
-export default function NavBar({ page, onNavigate, onSignOut }) {
+// `mainRef` is the <main> holding that page, switched off while the menu is open.
+export default function NavBar({ page, mainRef, onNavigate, onSignOut }) {
   const [open, setOpen] = useState(false)
   // owned here rather than in App so opening it re-renders only the bar, not
   // the page underneath
   const [settingsOpen, setSettingsOpen] = useState(false)
   const openSettings = () => setSettingsOpen(true)
-  const [resizing, setResizing] = useState(false)
   // True while the drawer is open AND for the length of its close animation, so
-  // the page stays frozen until the panel has fully settled (see the scroll
-  // lock below). Both run --dur-base (300ms, Global.css); the 420ms unlock
+  // the page stays frozen until the panel has fully settled (see the page and
+  // scroll locks below). Both run --dur-base (300ms, Global.css); the 420ms unlock
   // below leaves margin past the close.
   const [locked, setLocked] = useState(false)
   const headerRef = useRef(null)
@@ -68,27 +68,25 @@ export default function NavBar({ page, onNavigate, onSignOut }) {
     return () => mql.removeEventListener('change', onChange)
   }, [])
 
-  // Flag the bar as resizing so its breakpoint-dependent styles (the delayed
-  // corner swap) apply instantly. setResizing(true) is idempotent — React bails
-  // on repeat calls — so a resize burst is just two renders (on, then off).
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    let t
-    const onResize = () => {
-      setResizing(true)
-      clearTimeout(t)
-      t = setTimeout(() => setResizing(false), 200)
-    }
-    window.addEventListener('resize', onResize)
-    return () => { window.removeEventListener('resize', onResize); clearTimeout(t) }
-  }, [])
-
   useEffect(() => {
     if (open) { setLocked(true); return }
     if (!locked) return
     const t = setTimeout(() => setLocked(false), 420)
     return () => clearTimeout(t)
   }, [open, locked])
+
+  // Switch the page off under the open menu: `inert` stops taps, focus, typing
+  // and swipes anywhere in it, the travel map's iframe included (its events
+  // never reach this window, so the scroll lock below can't catch them). Held
+  // through the close too, so a double tap on a menu item can't land its second
+  // tap on whatever was behind it. Set on the element rather than through App's
+  // state, so opening the menu still re-renders only the bar.
+  useEffect(() => {
+    const main = mainRef?.current
+    if (!locked || !main) return
+    main.inert = true
+    return () => { main.inert = false }
+  }, [locked, mainRef])
 
   // Freeze scrolling (desktop wheel, touch drag, and the scrolling keys) while
   // the drawer is open or animating. Done with cancelled events rather than
@@ -154,7 +152,7 @@ export default function NavBar({ page, onNavigate, onSignOut }) {
   }
 
   return (
-    <header className={`topbar${open ? ' is-open' : ''}${resizing ? ' is-resizing' : ''}`} ref={headerRef}>
+    <header className={`topbar${open ? ' is-open' : ''}`} ref={headerRef}>
       <div className="topbar-inner">
         <button
           type="button"
@@ -235,9 +233,9 @@ export default function NavBar({ page, onNavigate, onSignOut }) {
               className="topbar-signout topbar-settings"
               onClick={openSettings}
               aria-label="Settings"
-              title="Settings"
             >
               <IconSettings />
+              <span className="topbar-signout-lbl">Settings</span>
             </button>
           )}
           {onSignOut && (

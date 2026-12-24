@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check as IconCheck, X as IconX, ChevronLeft, ChevronRight, Leaf, Utensils, ZoomIn } from 'lucide-react'
+import { Annoyed as IconAnnoyed, Check as IconCheck, X as IconX, ChevronLeft, ChevronRight, Leaf, Utensils, ZoomIn } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 import { useHousehold } from '../lib/HouseholdContext.jsx'
 import { RSVP_LOCK, useDeadlinePassed } from '../lib/Deadlines.js'
+import { isPartyMember } from '../lib/PartyMembers.js'
 import Lightbox from '../components/Lightbox.jsx'
 import './Rsvp.css'
-import beefImg from '../assets/Beef.jpg'
-import chickenImg from '../assets/Chicken.jpg'
-import pastaImg from '../assets/Pasta.jpg'
+import beefImg from '../assets/rsvp/Beef.jpg'
+import chickenImg from '../assets/rsvp/Chicken.jpg'
+import pastaImg from '../assets/rsvp/Pasta.jpg'
 
-// Each meal's photo lives in src/assets and is imported at the top. A meal
+// Each meal's photo lives in src/assets/rsvp and is imported at the top. A meal
 // with `image: null` shows a placeholder (a tinted panel with a utensils icon)
 // instead, and has no photo to open.
 const MEAL_OPTIONS = [
@@ -77,6 +78,32 @@ function emptyDraft() {
   return { attending: null, meal_choice: null, dietary_prefs: [], dietary_notes: '' }
 }
 
+// The wedding party doesn't get to decline: both sides of their toggle accept,
+// with the first chosen from the start. The database only knows "yes", so which
+// of the two they picked is remembered on this device alone, by guest id.
+const BEGRUDGING_KEY = 'eb:begrudging'
+function readBegrudging() {
+  try {
+    return JSON.parse(localStorage.getItem(BEGRUDGING_KEY)) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+// The loaded answers, with every wedding party member who hasn't answered yet
+// down as accepting. As a draft that differs from the database it autosaves
+// like any other change, so what the card shows is what the couple gets. A
+// "no" already in the database (put there by hand) is left alone.
+function withPartyAccepted(answers, guests) {
+  const next = { ...answers }
+  for (const g of guests) {
+    if (isPartyMember(g) && next[g.id].attending === null) {
+      next[g.id] = { ...next[g.id], attending: 'yes' }
+    }
+  }
+  return next
+}
+
 const SAVE_DELAY_MS = 600 // autosave this long after the last change
 const RETRY_MS = 5000     // and again this often while a save keeps failing
 
@@ -131,6 +158,7 @@ export default function Rsvp() {
   const live = useRef(null)
   live.current = { drafts, householdId, locked }
   const saveState = useRef({ running: false, again: false, retry: 0, mounted: true })
+  const [begrudging, setBegrudging] = useState(readBegrudging) // guest id -> true
   const [active, setActive] = useState(0)        // which guest the carousel is showing
   const [extrasAnimating, setExtrasAnimating] = useState(false)
   const swipeRef = useRef(null) // touch start {x, y} for swipe-to-change-card
@@ -196,7 +224,8 @@ export default function Rsvp() {
         }
         savedRef.current = next
         setSaved(next)
-        setDrafts(next)
+        // past the deadline nothing can be saved, so show only what was
+        setDrafts(Date.now() < RSVP_LOCK.getTime() ? withPartyAccepted(next, guests) : next)
         setRsvpsLoading(false)
       })
 
@@ -248,6 +277,15 @@ export default function Rsvp() {
     // does not trail behind every frame of the open/close transition.
     if ((current === 'yes') !== (value === 'yes')) setExtrasAnimating(true)
     setField(guestId, 'attending', value)
+  }
+
+  // The wedding party's toggle: either side is a yes.
+  const acceptAs = (guestId, current, grudging) => {
+    if (locked) return
+    setAttendance(guestId, current, 'yes')
+    const next = { ...begrudging, [guestId]: grudging }
+    setBegrudging(next)
+    try { localStorage.setItem(BEGRUDGING_KEY, JSON.stringify(next)) } catch {}
   }
 
   const finishExtrasAnimation = (event) => {
@@ -440,6 +478,10 @@ export default function Rsvp() {
                 const d = drafts[mm.id] ?? emptyDraft()
                 const att = d.attending
                 const isActive = i === safeActive
+                // Which side of the toggle is lit. For the wedding party both
+                // sides accept; one marked "no" by hand gets the usual toggle.
+                const party = isPartyMember(mm) && att !== 'no'
+                const side = party && att && begrudging[mm.id] ? 'no' : att
                 return (
                   <div className="rsvp-slide" key={mm.id} inert={!isActive ? '' : undefined} aria-hidden={!isActive}>
                     <div className={`rsvp-card${att ? ' is-answered' : ''}`}>
@@ -457,27 +499,27 @@ export default function Rsvp() {
                           <h2 className="rsvp-name">{mm.first_name}</h2>
                         </div>
 
-                        <div className={`rsvp-toggle rsvp-toggle--${att || 'none'}${locked ? ' is-locked' : ''}`} role="radiogroup" aria-label={`${mm.first_name}'s response`}>
+                        <div className={`rsvp-toggle rsvp-toggle--${side || 'none'}${locked ? ' is-locked' : ''}`} role="radiogroup" aria-label={`${mm.first_name}'s response`}>
                           <span className="rsvp-toggle-thumb" aria-hidden="true" />
                           <button
                             type="button"
                             role="radio"
-                            aria-checked={att === 'yes'}
+                            aria-checked={side === 'yes'}
                             disabled={locked}
                             className="rsvp-toggle-opt rsvp-toggle-opt--yes"
-                            onClick={() => setAttendance(mm.id, att, 'yes')}
+                            onClick={() => (party ? acceptAs(mm.id, att, false) : setAttendance(mm.id, att, 'yes'))}
                           >
                             <IconCheck /> Joyfully Accepts
                           </button>
                           <button
                             type="button"
                             role="radio"
-                            aria-checked={att === 'no'}
+                            aria-checked={side === 'no'}
                             disabled={locked}
                             className="rsvp-toggle-opt rsvp-toggle-opt--no"
-                            onClick={() => setAttendance(mm.id, att, 'no')}
+                            onClick={() => (party ? acceptAs(mm.id, att, true) : setAttendance(mm.id, att, 'no'))}
                           >
-                            <IconX /> Regretfully Declines
+                            {party ? <><IconAnnoyed /> Begrudgingly Accepts</> : <><IconX /> Regretfully Declines</>}
                           </button>
                         </div>
                         {total > 1 && (

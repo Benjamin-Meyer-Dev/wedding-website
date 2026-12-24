@@ -167,6 +167,10 @@
 }
 
 /* ---------------- Responsive ---------------- */
+/* An odd card out in the two-up deck sits centred under the pairs. */
+@media (min-width: 701px) and (max-width: 1200px) {
+  .faq-cell:nth-child(2n + 1):last-child { grid-column: 2 / span 2; }
+}
 @media (max-width: 1200px) {
   .faq-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }   /* 2 across */
   /* Two-up cards are ~440px wide, so questions wrap to two lines instead of

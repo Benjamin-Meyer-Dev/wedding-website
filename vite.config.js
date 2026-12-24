@@ -49,7 +49,7 @@ function preloadHero() {
         name: 'preload-hero',
         configResolved(config) { base = config.base },
         transformIndexHtml(html, ctx) {
-            let href = `${base}src/assets/HomePage.jpg`
+            let href = `${base}src/assets/home/HomePage.jpg`
             if (ctx.bundle) {
                 const asset = Object.values(ctx.bundle).find(
                     (c) => c.type === 'asset' && /HomePage-.*\.jpg$/.test(c.fileName),

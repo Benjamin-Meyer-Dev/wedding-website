@@ -76,12 +76,15 @@ function restsOn(print, dialog) {
 // often right over the print the photo lands on. Left alone, that print came
 // down at rest and then jumped up into its hover lift the instant the lightbox
 // went. So when the mouse is resting on it, it's put in its hover pose first
-// (data-hover, which the page styles as it does :hover), straight there rather
-// than over its transition - it's hidden at that point - and the photo flies
+// (data-hover, which the page styles as it does :hover), and the photo flies
 // down onto the print lifted, as it will stay.
-function hoverNow(print) {
+//
+// Either way it goes straight to its pose rather than over its transition -
+// it's hidden at that point. One still easing out of a hover was measured part
+// way, so the photo landed beside where the print ended up, and jumped.
+function poseNow(print, hover) {
   print.style.transition = 'none'
-  print.dataset.hover = ''
+  if (hover) print.dataset.hover = ''
   print.getBoundingClientRect() // takes the pose now, with no transition to it
   print.style.transition = ''
 }
@@ -207,9 +210,8 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor }) {
 
   // The print under the photo on show is hidden while the photo is up, so the
   // photo looks picked up off the table, not copied from it. On a fly-back it
-  // comes back just before the photo lands, so the photo can fade off onto
-  // the real print. The neighbours lying over its corners are then already
-  // in place, rather than popping back over it once the photo has gone.
+  // fades in underneath as the photo lands, so the photo can fade off onto the
+  // real print.
   // A layout effect, so the print is never shown or hidden a frame late.
   const lift = phase !== 'closing' ? 'up' : motion.pose ? 'landing' : null
   useLayoutEffect(() => {
@@ -236,9 +238,10 @@ export default function Lightbox({ photos, index, onClose, onStep, printFor }) {
     // Before the pose is measured, so the photo flies to the print as it will
     // sit once it's down: lifted, if the mouse is resting on it.
     const print = printFor?.(index)
-    if (restsOn(print, dialogRef.current)) {
-      hoverNow(print)
-      hovered.current = print
+    if (print) {
+      const hover = restsOn(print, dialogRef.current)
+      poseNow(print, hover)
+      if (hover) hovered.current = print
     }
     setMotion({ phase: 'closing', pose: poseFor(index), from })
   }, [phase, index, poseFor, printFor])

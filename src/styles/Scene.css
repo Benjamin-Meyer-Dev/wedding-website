@@ -103,6 +103,26 @@
   opacity: .01 !important;
 }
 
+/* ---- Layout switches ----
+   When a resize swaps the page to its other layout, LayoutSwitch.js settles the
+   new one and sets data-switching on <html>: 'held' until it can be drawn (at
+   1%, as under the loading screen above), then 'fade' while it comes in, whole.
+   The navbar stays put and glides to its new width (.topbar, Navbar.css), so
+   only its contents fade, once the bar is wide enough to hold them. */
+@keyframes switch-fade { from { opacity: .01; } }
+html[data-switching='held'] .app > .main,
+html[data-switching='held'] .app > .scene,
+html[data-switching='held'] .topbar-inner > * { opacity: .01; }
+/* the page label has an opacity transition of its own, which would outlast this */
+html[data-switching] .topbar-inner > * { transition: none; }
+html[data-switching='fade'] .app > .main,
+html[data-switching='fade'] .app > .scene {
+  animation: switch-fade var(--dur-slow) var(--ease-fade);
+}
+html[data-switching='fade'] .topbar-inner > * {
+  animation: switch-fade var(--dur-base) var(--ease-fade) 100ms backwards;
+}
+
 /* ---- Decoration: sprigs ---- */
 .decor { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .decor-sprig {

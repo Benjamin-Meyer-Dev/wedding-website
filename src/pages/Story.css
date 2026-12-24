@@ -213,8 +213,10 @@
 /* Items with their text on the left of the line right-align it, so every
    milestone's text runs up against the timeline rather than the page edge. */
 .story-item--right .story-content { align-items: flex-end; text-align: right; }
-/* Sizes come from the shared tokens in App.css. The year with its small title
-   beside it: one row, the year hard against the timeline and the title running
+/* The milestone's subtext: a step up from the shared --label-size, since it
+   sits under a line of display type, and in the same soft ink as the page
+   subtitle rather than the labels' blue. The year with its small title beside
+   it: one row, the year hard against the timeline and the title running
    away from it - so "2017 · Title" when the text is right of the line and
    "Title · 2017" when it's left. A long title wraps within itself, and baseline
    alignment keeps the year on its first line. */
@@ -224,25 +226,25 @@
   column-gap: 10px;
   font-family: var(--font-ui);
   font-weight: var(--label-weight);
-  font-size: var(--label-size);
-  letter-spacing: var(--label-track);
+  font-size: 14px;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--text-soft);
   font-variant-numeric: lining-nums tabular-nums;
 }
 .story-item--right .story-date { flex-direction: row-reverse; }
-.story-sep { flex: none; letter-spacing: 0; color: var(--accent-soft); }
-/* The year's blue, but a lighter weight and tighter tracking, so the year
+.story-sep { flex: none; letter-spacing: 0; opacity: 0.6; }
+/* The year's colour, but a lighter weight and tighter tracking, so the year
    still leads and a longer title stays compact. */
 .story-title {
   min-width: 0;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   line-height: 1.5;
 }
-/* Each milestone's one line, set in the display face at title size - it's the
-   only text under the date, so it does the job a heading would. Looser leading
-   than a one-word title, since several of these lines wrap. */
+/* Each milestone's one line, set in the display face at title size - it sits
+   above the date and leads the milestone, so it does the job a heading would.
+   Looser leading than a one-word title, since several of these lines wrap. */
 .story-text {
   margin: 0;
   font-family: var(--font-display);
@@ -306,10 +308,15 @@
    data-landed. In the stack or mid-flight, a hovered print (or a phone's sticky
    tap-hover) would jump to the top of the pile out of turn.
    data-hover (Lightbox.jsx) is a hover the page hasn't caught up with yet: the
-   print a photo has just landed on, under a mouse that hasn't moved since. */
-.story-fav-slot[data-landed]:hover,
-.story-fav-slot[data-landed]:has(> [data-hover]),
+   print a photo has just landed on, under a mouse that hasn't moved since.
+   Only where there's a mouse to hover with: a tap leaves :hover stuck on the
+   print it opened, which left it lifted, then dropping, under a photo on its
+   way back to it. */
 .story-fav-slot:focus-within { z-index: 90; }
+@media (hover: hover) {
+  .story-fav-slot[data-landed]:hover,
+  .story-fav-slot[data-landed]:has(> [data-hover]) { z-index: 90; }
+}
 
 .story-fav-print {
   display: block;
@@ -324,9 +331,15 @@
   line-height: 0;
   transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
 }
-.story-fav-slot[data-landed] .story-fav-print:is(:hover, [data-hover]), .story-fav-print:focus-visible {
+.story-fav-print:focus-visible {
   transform: translateY(-8px) scale(1.04);
   box-shadow: 0 30px 50px -18px rgba(21, 50, 74, 0.55);
+}
+@media (hover: hover) {
+  .story-fav-slot[data-landed] .story-fav-print:is(:hover, [data-hover]) {
+    transform: translateY(-8px) scale(1.04);
+    box-shadow: 0 30px 50px -18px rgba(21, 50, 74, 0.55);
+  }
 }
 .story-fav-print:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* A stand-in tile: nothing to open, so no zoom cursor (it still lifts on
@@ -335,14 +348,18 @@
 .story-fav-print img { display: block; width: 100%; height: auto; border-radius: 4px; }
 
 /* The print whose photo is up in the lightbox (Lightbox.jsx sets data-lifted).
-   It is off the table while the photo is up. On a fly-back it reappears at 80%
-   of lb-close, when the photo is all but on top of it and starting to fade, so
-   the photo fades off onto the real print. Keep the duration and the 80% in
-   step with .lb-photo--closing / lb-close (Lightbox.css). */
+   It is off the table while the photo is up. On a fly-back it fades in
+   underneath the photo over the last of its flight - from 70%, when the photo
+   first covers it, to 85%, when the photo is down - so its white mount and
+   shadow come up softly around the photo instead of popping in, and it's all
+   there for the photo to fade off onto. By opacity rather than visibility, so
+   the browser has it drawn before it's needed. Keep the duration and the 85%
+   in step with .lb-photo--closing / lb-close (Lightbox.css). */
 .story-fav-print[data-lifted='up'] { visibility: hidden; }
-.story-fav-print[data-lifted='landing'] { animation: fav-land var(--dur-slow) both; }
+.story-fav-print[data-lifted='landing'] { animation: fav-land var(--dur-enter) linear both; }
 @keyframes fav-land {
-  0%, 80% { visibility: hidden; }
+  0%, 70% { opacity: 0; }
+  85%, 100% { opacity: 1; }
 }
 
 /* The stand-in tiles have no photo to take their height from, so --fav-ratio
@@ -424,20 +441,25 @@
   .story-item--right { grid-template-columns: 1fr; direction: ltr; --story-gap: 12px; padding-left: 44px; }
   /* The line runs 18px in from the item's edge and the text starts at its
      44px padding, so every dot - text left-aligned on both sides now - reaches
-     26px back from its date. Still level with the date, which sits under the
-     photo here. */
+     26px back from its date. Still level with the date, which is the last line
+     under the photo here. */
   .story-dot,
   .story-item--right .story-dot { left: -26px; right: auto; transform: translate(-50%, -50%); }
   /* The photo is the first row of the item, so the first segment and the top
      sparkle already start at its top. The last segment runs on to the foot of
      the last item - under the photo, past the last date and its dot - and the
-     bottom sparkle caps it there. */
+     bottom sparkle caps it there. The date is the item's last line, so the
+     padding is what gives the line somewhere to run on to: without it the
+     sparkle lands on the last dot. */
   .story-item::before,
   .story-item:first-child::after,
   .story-item:last-child::after { left: 18px; }
+  .story-item:last-child { padding-bottom: 32px; }
   /* The line is on the left, so every photo hugs that side. The cap stays high
      enough that the column width is what limits the photo. */
   .story-photo { --story-photo-h: min(620px, 68vh); justify-content: flex-start; }
   .story-item--right .story-content { align-items: flex-start; text-align: left; }
+  /* 14px here runs the longer titles onto a third line. */
+  .story-date { font-size: 13px; }
   .story-item--right .story-date { flex-direction: row; }
 }

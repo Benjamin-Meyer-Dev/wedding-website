@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import heroPhoto from '../assets/HomePage.jpg'
+import heroPhoto from '../assets/home/HomePage.jpg'
 import { retryImage } from '../lib/RetryImage.js'
 import './Home.css'
 

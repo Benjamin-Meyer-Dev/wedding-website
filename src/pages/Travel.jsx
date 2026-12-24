@@ -51,7 +51,9 @@ const HOTEL = {
   rate: null,                 // e.g. '$189 / night'
   // The last day to book through the block link (confirmed: Wednesday the 14th).
   cutoff: 'Book in the block by Wednesday, April 14, 2027',
-  note: null,                 // a line of text under the hotel's name
+  // A line of text under the hotel's name. Keep in step with the shuttle answer
+  // in Faq.jsx, which has the longer version.
+  note: 'Shuttles will run from Rebel Creek back to the hotel at the end of the night, approximately every half hour.',
 }
 
 // Every stop, and every ordered pair between them — 3 places -> 6 journeys.
