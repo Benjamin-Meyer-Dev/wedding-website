@@ -651,6 +651,11 @@ html[data-resizing] .timeline .tl-node .tl-marker { transition: none; }
    from the lower glasses and flowers down to the labels. */
 .stage-photo--cocktail .stage-img,
 .tl-card-photo--cocktail img { object-position: center 66%; }
+/* Another portrait photo: the Just Married sign is below the middle, and the
+   shared crop cut it off in a short, wide panel. This keeps the whole sign in,
+   with the flowers above it. */
+.stage-photo--home .stage-img,
+.tl-card-photo--home img { object-position: center 54%; }
 /* Just the event's title and a line (the start time sits beside the circle,
    the venue heading above names the place), so the text is centred against
    the photo instead of hanging at the top. */

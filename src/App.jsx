@@ -11,6 +11,7 @@ import { HouseholdProvider } from './lib/HouseholdContext.jsx'
 import { isLiteMotion } from './lib/Motion.js'
 import { clearStoredAuth, useIdleLogout } from './lib/IdleLogout.js'
 import { waitForScene } from './lib/SceneReady.js'
+import { playSweep } from './lib/CurtainSweep.js'
 import { SITE_OPEN, hasEarlyAccess, useDeadlinePassed } from './lib/Deadlines.js'
 import './styles/App.css'
 
@@ -57,7 +58,8 @@ const clearStoredPage = () => { try { sessionStorage.removeItem(PAGE_KEY) } catc
 
 // The curtain's sweep in and out: --dur-slow (Global.css), the step every
 // big move on the site uses. Handed to the CSS as --curtain-cover /
-// --curtain-reveal, so the animation and the timers below share one number.
+// --curtain-reveal. Each sweep ends when its animation does (CurtainSweep.js);
+// these also cap how long that is waited for.
 const COVER_MS = 500
 const REVEAL_MS = 500
 // Longest the shut curtain waits for the incoming scene to be drawable (see
@@ -149,6 +151,7 @@ export default function App() {
   const appRef = useRef(null)
   // The page area, which the navbar makes inert while its mobile menu is open.
   const mainRef = useRef(null)
+  const curtainRef = useRef(null)
 
   // The auth listener is registered once; read the live gate through a ref.
   const gateRef = useRef(gate)
@@ -222,35 +225,42 @@ export default function App() {
   // began, presented no frames for 200-250ms, and the iris sat shut and then
   // snapped open (see SceneReady.js). The scene's entrances are held until
   // the reveal (`.is-held`), so they play as the curtain opens.
+  // The two sweeps run from a layout effect, which playSweep needs.
+  useLayoutEffect(() => {
+    if (phase !== 'cover' && phase !== 'reveal') return
+    const ctl = new AbortController()
+    const { signal } = ctl
+    const run = async () => {
+      await playSweep(curtainRef.current, { ms: phase === 'cover' ? COVER_MS : REVEAL_MS, signal })
+      if (signal.aborted) return
+      if (phase === 'reveal') {
+        setPhase('idle')
+        setPending(null)
+        return
+      }
+      if (pending === ENTER_APP) setGate('app')
+      else {
+        // Usually already resolved (prefetched, or requested on click).
+        await LOADERS[pending]?.().catch(() => {})
+        if (signal.aborted) return
+        setPage(pending)
+      }
+      setPhase('swapped')
+    }
+    run()
+    return () => ctl.abort()
+  }, [phase, pending])
+
   useEffect(() => {
-    if (phase === 'cover') {
-      let cancelled = false
-      const t = setTimeout(async () => {
-        if (pending === ENTER_APP) setGate('app')
-        else {
-          // Usually already resolved (prefetched, or requested on click).
-          await LOADERS[pending]?.().catch(() => {})
-          if (cancelled) return
-          setPage(pending)
-        }
-        setPhase('swapped')
-      }, COVER_MS)
-      return () => { cancelled = true; clearTimeout(t) }
-    }
-    if (phase === 'swapped') {
-      const ctl = new AbortController()
-      const hold = pending === ENTER_APP ? SIGN_IN_HOLD_MS : 0
-      let holdTimer = 0
-      Promise.all([
-        waitForScene(appRef.current, { maxMs: SCENE_WAIT_MS, signal: ctl.signal }),
-        new Promise((resolve) => { holdTimer = setTimeout(resolve, hold) }),
-      ]).then(() => { if (!ctl.signal.aborted) setPhase('reveal') })
-      return () => { ctl.abort(); clearTimeout(holdTimer) }
-    }
-    if (phase === 'reveal') {
-      const t = setTimeout(() => { setPhase('idle'); setPending(null) }, REVEAL_MS)
-      return () => clearTimeout(t)
-    }
+    if (phase !== 'swapped') return
+    const ctl = new AbortController()
+    const hold = pending === ENTER_APP ? SIGN_IN_HOLD_MS : 0
+    let holdTimer = 0
+    Promise.all([
+      waitForScene(appRef.current, { maxMs: SCENE_WAIT_MS, signal: ctl.signal }),
+      new Promise((resolve) => { holdTimer = setTimeout(resolve, hold) }),
+    ]).then(() => { if (!ctl.signal.aborted) setPhase('reveal') })
+    return () => { ctl.abort(); clearTimeout(holdTimer) }
   }, [phase, pending])
 
   // ---- The intro ----
@@ -354,7 +364,7 @@ export default function App() {
   const held = veiled || phase === 'swapped'
 
   const curtain = phase !== 'idle' ? (
-    <div className={`curtain curtain--${phase}`} style={CURTAIN_TIMING} aria-hidden="true">
+    <div ref={curtainRef} className={`curtain curtain--${phase}`} style={CURTAIN_TIMING} aria-hidden="true">
       <div className="curtain-iris" />
       <div className="curtain-mono">
         <span className="curtain-mono-row"><span>E</span><span className="amp">&amp;</span><span>B</span></span>

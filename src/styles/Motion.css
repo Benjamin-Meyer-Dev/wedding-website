@@ -108,6 +108,24 @@ html[data-motion='lite'] .curtain--swapped { opacity: .999; }
 @keyframes lite-curtain-cover { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lite-curtain-reveal { from { opacity: 1; } to { opacity: 0; } }
 
+/* Guests who ask for reduced motion are always on this tier, where the curtain
+   and the entrances are plain fades. Nothing moves in a fade, so these keep their
+   length: Global.css's blanket 1ms turned every page change into two hard cuts.
+   (!important only to outrank that rule, which has it too.) */
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion='lite'] .curtain--cover { animation-duration: var(--curtain-cover, var(--dur-slow)) !important; }
+  html[data-motion='lite'] .curtain--reveal { animation-duration: var(--curtain-reveal, var(--dur-slow)) !important; }
+  html[data-motion='lite'] .curtain--cover .curtain-mono,
+  html[data-motion='lite'] .curtain--cover .curtain-mono::after { animation-duration: var(--dur-base) !important; }
+  html[data-motion='lite'] .curtain--reveal .curtain-mono { animation-duration: var(--dur-fast) !important; }
+
+  html[data-motion='lite'] :is(.rev, .rev-fall, .rev-pop, .rev-mask, .rev-grow, .rev-fade),
+  html[data-motion='lite'] :is(.faq-inner, .party-inner, .story-inner, .travel-inner, .sched),
+  html[data-motion='lite'] :is(.login-figure, .home-figure, .rsvp-card, .tl-node, .sched-stage) {
+    animation-duration: var(--dur-enter) !important;
+  }
+}
+
 /* Avoid animating layout and paint-heavy properties on the interaction paths
    used most often on touch devices. Transform/opacity motion remains. */
 html[data-motion='lite'] .topbar-drawer {

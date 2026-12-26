@@ -29,7 +29,7 @@ const EVENTS = [
   { time: null, title: 'Dinner Starts', venue: 'Rebel Creek Golf Club', desc: 'Come hungry. Expect at least one embarrassing story about us.', phase: 'reception', icon: 'dinner', photo: dinnerPhoto },
   { time: null, title: 'Party Time', venue: 'Rebel Creek Golf Club', desc: 'Ties loosen, heels come off, and nobody is judging your moves.', phase: 'reception', icon: 'music', photo: partyPhoto },
   { time: '12:30 AM', title: 'Last Call', venue: 'Rebel Creek Golf Club', desc: 'This late already? One more glass, then one more song.', phase: 'reception', icon: 'glass', photo: lastCallPhoto },
-  { time: '1:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'Our cheeks hurt from smiling. Sleep well, and thank you for being here.', phase: 'reception', icon: 'home', photo: homePhoto },
+  { time: '1:00 AM', title: 'Heading Home', venue: 'Rebel Creek Golf Club', desc: 'Our cheeks hurt from smiling. Sleep well, and thank you for coming.', phase: 'reception', icon: 'home', photo: homePhoto },
 ]
 
 // On the vertical (phone) timeline the cards don't repeat the venue. A heading

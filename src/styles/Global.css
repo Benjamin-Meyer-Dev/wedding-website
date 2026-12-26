@@ -224,9 +224,10 @@ input, textarea, [contenteditable] {
 /* ---------- Reduced motion ----------
    Guests who ask their OS for less motion keep the site's look but lose the
    ambient loops (drifting orbs, breathing auras, pulsing
-   comet heads) and get instant entrances. Every animation still RUNS, for 1ms
+   comet heads) and all movement. Every animation still RUNS, for 1ms
    and once, so anything that fades or masks itself in still lands on its
-   finished frame — it just doesn't move. This is also the cheapest the site can
+   finished frame — it just doesn't move. The exceptions are the page curtain
+   and the entrances, which stay as plain fades (see Motion.css). This is also the cheapest the site can
    run: with the infinite loops gone, nothing animates at all once a page has
    settled. */
 @media (prefers-reduced-motion: reduce) {
