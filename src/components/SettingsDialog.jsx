@@ -1,13 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Eye, EyeOff, Mail, Settings as IconSettings, X } from 'lucide-react'
-import { supabase, verifyPassword } from '../lib/Supabase'
-import { recallPassword, rememberPassword } from '../lib/RememberedPassword.js'
+import {
+  PASSWORD_CHANGED, isSessionEnded, passwordChangedElsewhere, supabase, verifyPassword,
+} from '../lib/Supabase'
+import {
+  offerToSavePassword, readRememberChoice, recallPassword, rememberPassword,
+} from '../lib/RememberedPassword.js'
 import EmailLinkPrompt from './EmailLinkPrompt.jsx'
 import './EmailPrompt.css'
 import './Settings.css'
 
 const MIN_PASSWORD = 6 // Supabase's floor; a stricter project setting surfaces as its own error
+const CHANGED_ELSEWHERE = 'Your family’s password has already been changed on another device. To use the new one, sign out and back in.'
 
 // Household settings: shows the login's username (read-only — usernames are
 // assigned, see supabase/create-household-logins.sql), brings back the "email
@@ -146,13 +151,23 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
     // the household login is shared, so prove the current password before
     // changing it — checked on a separate client so this session is untouched
     if (!(await verifyPassword(email, current))) {
+      const changed = await passwordChangedElsewhere()
       setBusy(false)
-      return setError('Your current password is incorrect.')
+      return setError(changed ? CHANGED_ELSEWHERE : 'Your current password is incorrect.')
     }
-    const { error: updateError } = await supabase.auth.updateUser({ password: next })
+    // stamped in the same call, so the rest of the family isn't invited to
+    // change it again (hasGivenPassword in Supabase.js)
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: next,
+      data: { [PASSWORD_CHANGED]: new Date().toISOString() },
+    })
     setBusy(false)
+    // two people pressing Update at once: the first wins, and ends this session
+    if (isSessionEnded(updateError)) return setError(CHANGED_ELSEWHERE)
     if (updateError) return setError(updateError.message || 'Couldn’t update your password. Please try again.')
     rememberPassword(next)
+    // or the browser would go on filling in the old one at sign-in
+    if (readRememberChoice()) offerToSavePassword(username, next)
 
     document.activeElement?.blur?.()
     setDone(true)
@@ -247,6 +262,10 @@ export default function SettingsDialog({ onClose, welcome = false, handoff = fal
                     {/* lets password managers pair the new password with this login */}
                     <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
                     <h3 className="stg-form-head">Change password</h3>
+                    <p className="elp-text stg-form-note">
+                      Your family shares this one login, so changing the password changes it for
+                      everyone. Be sure to let them know the new one!
+                    </p>
                     {pwInput('current', current, setCurrent, 'Current password', 'current-password')}
                     {pwInput('next', next, setNext, 'New password', 'new-password')}
                     {pwInput('confirm', confirm, setConfirm, 'Confirm new password', 'new-password')}

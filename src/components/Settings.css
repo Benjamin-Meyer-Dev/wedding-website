@@ -85,6 +85,10 @@
   color: var(--ink-blue);
 }
 
+/* the shared-password note: left-aligned with its heading, and pulled up
+   closer to it than the form's gap */
+.stg-form-note { margin-top: -6px; text-align: left; }
+
 /* The eye inside each password box: the sign-in page's (.field-toggle in
    Login.css), restated here so the two pages don't lean on each other's
    stylesheets. It fades in once the box has something in it, and its two

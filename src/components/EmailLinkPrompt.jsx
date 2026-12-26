@@ -2,37 +2,41 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Mail, Settings as IconSettings, X } from 'lucide-react'
 import { supabase } from '../lib/Supabase'
 import { joinNames, useHousehold } from '../lib/HouseholdContext.jsx'
+import { markPrompted, wasPrompted } from '../lib/PromptedDevices.js'
 import './EmailPrompt.css'
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/
 
 // One-time post-login popup: offers to email the guest a link to this site.
-// "Asked" is tracked per household via households.email_prompted_at
-// (migration 0008) — written when they send OR decline, so the popup never
-// opens by itself again. There is deliberately no dismiss-without-answering:
-// the two buttons are the only exits, so every household is asked exactly once.
-// That first time it also says where to find it again: Settings.
+// "Asked" is tracked per device (PromptedDevices.js), as a family shares one
+// login: written when they send OR decline, so the popup never opens by itself
+// there again. households.email_prompted_at (migration 0008) is still stamped,
+// but only as a record of when the household last answered. There is
+// deliberately no dismiss-without-answering: the two buttons are the only
+// exits. That first time it also says where to find it again: Settings.
 // `ready`: App's intro has finished and the first scene has built in. A
 // returning guest's reload mounts this beneath the loading screen, and opening
 // straight away dropped the card on top of the half-faded monogram while the
 // homepage was still building in.
-// `onDone`: told 'skipped' when this household was already asked, or
-// 'answered' as the popup starts to close, so the next first-visit popup can
-// follow on (FirstVisitPrompts.jsx).
+// `onDone`: told 'skipped' when this device was already asked, or 'answered' as
+// the popup starts to close, so the next first-visit popup can follow on
+// (FirstVisitPrompts.jsx). `beforeClose` is awaited just before that, so it's
+// known by then whether one does.
 // `fromSettings`: opened from Settings' "Email me the link" instead. It opens
 // straight away, taking over from the Settings card as that one closes
 // (handoff, EmailPrompt.css), and fills in the address last sent to. Its
 // Cancel calls `onCancel` as it starts to fade, so Settings can come back in.
 // `onClose` is called once it has faded out, with 'sent' or 'cancelled'.
-export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = false, onCancel, onClose }) {
+export default function EmailLinkPrompt({ ready = true, onDone, beforeClose, fromSettings = false, onCancel, onClose }) {
   const { householdId, guests } = useHousehold()
   const names = joinNames(guests)
-  // the household hasn't been asked yet; opens once `ready`
+  // this device hasn't been asked yet; opens once `ready`
   const [due, setDue] = useState(false)
   const [open, setOpen] = useState(fromSettings)
   const [closing, setClosing] = useState(false)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
+  const [declining, setDeclining] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState(null) // 'invalid' | 'send'
   const timersRef = useRef([])
@@ -56,7 +60,8 @@ export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = f
   }, [open])
 
   // play the fade-out, then unmount once it has finished
-  const close = (outcome) => {
+  const close = async (outcome) => {
+    if (beforeClose) await beforeClose()
     setClosing(true)
     onDone?.('answered')
     timersRef.current.push(setTimeout(() => { setOpen(false); onClose?.(outcome) }, 320))
@@ -66,21 +71,20 @@ export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = f
 
   useEffect(() => {
     if (!householdId) return
+    if (!fromSettings) {
+      if (wasPrompted('email', householdId)) onDone?.('skipped')
+      else setDue(true)
+      return
+    }
     let cancelled = false
     supabase
       .from('households')
-      .select('email, email_prompted_at')
+      .select('email')
       .eq('id', householdId)
       .maybeSingle()
-      .then(({ data, error: qError }) => {
-        if (cancelled) return
-        if (fromSettings) {
-          // never over something the guest has started typing
-          if (data?.email) setEmail((typed) => typed || data.email)
-          return
-        }
-        if (qError || !data || data.email_prompted_at) onDone?.('skipped')
-        else setDue(true)
+      .then(({ data }) => {
+        // never over something the guest has started typing
+        if (!cancelled && data?.email) setEmail((typed) => typed || data.email)
       })
     return () => { cancelled = true }
   }, [householdId, onDone, fromSettings])
@@ -93,16 +97,19 @@ export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = f
     if (due && ready) setOpen(true)
   }, [due, ready])
 
-  const stampPrompted = (fields) =>
-    supabase
+  const stampPrompted = (fields) => {
+    markPrompted('email', householdId)
+    return supabase
       .from('households')
       .update({ ...fields, email_prompted_at: new Date().toISOString() })
       .eq('id', householdId)
+  }
 
   const decline = async () => {
     inputRef.current?.blur()
+    if (!fromSettings) setDeclining(true) // no second press while `beforeClose` runs
     close('cancelled')
-    // from Settings it's only a Cancel, back to Settings: the household was
+    // from Settings it's only a Cancel, back to Settings: this device was
     // asked long ago
     if (fromSettings) onCancel?.()
     else await stampPrompted({})
@@ -183,10 +190,10 @@ export default function EmailLinkPrompt({ ready = true, onDone, fromSettings = f
                 </p>
               )}
               <div className="elp-actions elp-actions--even">
-                <button type="button" className="elp-btn elp-btn--ghost" onClick={decline} disabled={busy}>
+                <button type="button" className="elp-btn elp-btn--ghost" onClick={decline} disabled={busy || declining}>
                   <X /> {fromSettings ? 'Cancel' : 'No thanks'}
                 </button>
-                <button type="button" className="elp-btn" onClick={send} disabled={busy}>
+                <button type="button" className="elp-btn" onClick={send} disabled={busy || declining}>
                   <Mail /> {busy ? 'Sending…' : 'Email me the link'}
                 </button>
               </div>

@@ -92,8 +92,9 @@ const ENTER_APP = '__enter-app__'
 const usernameOf = (session) => session?.user?.email?.split('@')[0] ?? ''
 const isShutOut = (session, siteOpen) => Boolean(session) && !siteOpen && !hasEarlyAccess(usernameOf(session))
 
-// End this device's session. 'local' ends only this device's session; the
-// default ('global') would also sign out anyone else using the same login.
+// End this device's session: the Sign Out button, the idle logout and the
+// not-open-yet lock. 'local' ends only this device's session; the default
+// ('global') would also sign out the rest of the family, who share the login.
 // That call needs the network (to revoke the refresh token, or first to
 // refresh an expired access token). If it fails, delete the stored session and
 // try again: with nothing stored, signOut is local-only and still emits
@@ -316,7 +317,6 @@ export default function App() {
     setPending(target)
     setPhase('cover')
   }, [])
-  const signOut = useCallback(() => supabase.auth.signOut(), [])
 
   // Warm every page chunk once the guest is in and the entrance has settled, so
   // navigation never actually waits on a network round trip. Idle-scheduled and
@@ -385,7 +385,7 @@ export default function App() {
           <HouseholdProvider>
             {showApp && (
               <>
-                <MemoNavBar page={page} mainRef={mainRef} onNavigate={navigate} onSignOut={signOut} />
+                <MemoNavBar page={page} mainRef={mainRef} onNavigate={navigate} onSignOut={endLocalSession} />
                 <main className="main" ref={mainRef}>
                   {/* No fallback UI: a chunk that isn't ready yet simply leaves
                       the scene empty for a frame or two behind the curtain,
@@ -394,8 +394,9 @@ export default function App() {
                     <Scene page={page} />
                   </Suspense>
                 </main>
-                {/* one-time "email me the site link" offer, then Settings to
-                    change the password; render nothing once answered */}
+                {/* once per device, until someone in the family changes the
+                    password: the "email me the site link" offer, then Settings
+                    to change it; renders nothing once answered */}
                 <FirstVisitPrompts ready={introSettled} />
               </>
             )}

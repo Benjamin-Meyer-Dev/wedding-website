@@ -3,7 +3,9 @@ import { Eye, EyeOff, CircleAlert, Check, Gift } from 'lucide-react'
 import heroPhoto from '../assets/home/HomePage.jpg'
 import { supabase } from '../lib/Supabase'
 import { SITE_OPEN, hasEarlyAccess, useDeadlinePassed } from '../lib/Deadlines.js'
-import { forgetPassword, rememberPassword } from '../lib/RememberedPassword.js'
+import {
+  forgetPassword, offerToSavePassword, readRememberChoice, rememberPassword, saveRememberChoice,
+} from '../lib/RememberedPassword.js'
 import { retryImage } from '../lib/RetryImage.js'
 import './Login.css'
 
@@ -16,10 +18,10 @@ const USERNAME_DOMAIN = 'wedding.local'
 const normalizeUsername = (s) => s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 64)
 
 // The last username that signed in on this device with "Remember Me"
-// ticked, so a returning guest only types their password. localStorage, unlike
-// the password (RememberedPassword.js): a username isn't a secret, and it has
-// to outlive the tab, sign-out and the idle logout (clearStoredAuth leaves
-// it alone).
+// ticked. localStorage, unlike the password, which past this tab is only kept
+// by the browser's password manager (RememberedPassword.js): a username isn't
+// a secret, and it has to outlive the tab, sign-out and the idle logout
+// (clearStoredAuth leaves it alone).
 const USERNAME_KEY = 'eb:username'
 const readSavedUsername = () => {
   try {
@@ -35,27 +37,10 @@ const saveUsername = (u) => {
   } catch {}
 }
 
-// The box's own state, so a guest who unticks it finds it unticked next time
-// (it used to reset to ticked on every visit). Ticked unless turned off here.
-const REMEMBER_KEY = 'eb:remember'
-const readRememberChoice = () => {
-  try {
-    return localStorage.getItem(REMEMBER_KEY) !== 'off'
-  } catch {
-    return true
-  }
-}
-const saveRememberChoice = (on) => {
-  try {
-    if (on) localStorage.removeItem(REMEMBER_KEY)
-    else localStorage.setItem(REMEMBER_KEY, 'off')
-  } catch {}
-}
-
 export default function Login() {
   const usernameId = useId()
   const [username, setUsername] = useState(readSavedUsername)
-  const [rememberUsername, setRememberUsername] = useState(readRememberChoice)
+  const [remember, setRemember] = useState(readRememberChoice)
   const [password, setPassword] = useState('')
   // the eye flips the moment it's clicked; the box only swaps dots/letters at
   // the blur's midpoint (togglePassword below)
@@ -118,9 +103,10 @@ export default function Login() {
 
   // Unticking forgets the saved username at once, not at the next sign-in, so
   // walking away from the login screen leaves no trace of it. Ticking saves
-  // nothing yet: a username is only saved by a sign-in that worked.
+  // nothing yet: a login is only saved by a sign-in that worked. (A password
+  // the browser has saved is the guest's to delete there; a site can't.)
   const toggleRemember = (on) => {
-    setRememberUsername(on)
+    setRemember(on)
     saveRememberChoice(on)
     if (!on) saveUsername('')
   }
@@ -162,12 +148,18 @@ export default function Login() {
     setLoading(false)
     if (authError) {
       forgetPassword()
-      showAlert('Invalid username or password.')
+      // the login is shared, so a password that used to work may be out of date
+      showAlert('Invalid username or password. Someone in your family may have changed it.')
       return
     }
     // only after a sign-in that worked, so a typo is never remembered; with
     // the box unticked, forget any username saved before (e.g. by another tab)
-    saveUsername(rememberUsername ? cleanUsername : '')
+    saveUsername(remember ? cleanUsername : '')
+    // the box shows the username as we save it, not as typed ("Anna & Tom"),
+    // before the form goes: Safari and Firefox save what's in the box, and
+    // only fill the password in later if that matches the username we put there
+    setUsername(cleanUsername)
+    if (remember) offerToSavePassword(cleanUsername, password)
   }
 
   return (
@@ -238,7 +230,7 @@ export default function Login() {
                 <input
                   type="checkbox"
                   className="login-remember-input"
-                  checked={rememberUsername}
+                  checked={remember}
                   onChange={(e) => toggleRemember(e.target.checked)}
                 />
                 <span className="login-remember-box" aria-hidden="true"><Check /></span>
